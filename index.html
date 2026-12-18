@@ -153,6 +153,10 @@
   #blank { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1s; pointer-events: none; }
   #blank.on { opacity: 1; }
 
+  #notice { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #000; }
+  #notice .msg { font-size: 5vh; font-weight: 200; margin-top: 2vh; }
+  #notice .sub { font-size: 2.4vh; color: var(--dim); margin-top: 1.2vh; }
+
   #fps { position: fixed; left: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,.4); }
   #mode { position: fixed; right: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,.4); }
 </style>
@@ -252,6 +256,7 @@
   <div id="ev-text" hidden></div>
   <div class="evbar"><div class="t" id="ev-title"></div><div class="u" id="ev-sub"></div></div>
 </div></div>
+<div id="notice" hidden><div class="h">Mission Control</div><div class="msg">Keine Verbindung zu Home Assistant</div><div class="sub">Neuer Versuch in wenigen Sekunden …</div></div>
 <div id="fps"></div>
 <div id="mode"></div>
 

@@ -146,6 +146,7 @@ async def test_ws_config(hass: HomeAssistant, hass_ws_client) -> None:
     config = response["result"]
 
     assert config["display"] == ""
+    assert config["build"].startswith("0.2.")  # version and page build, for outdated open pages
     assert config["radius_km"] == 60
     assert config["entities"] == {"sun": "sun.sun", "weather": "weather.home", "flights": None}
     assert config["waste_sensors"] == ["sensor.waste"]
@@ -229,9 +230,11 @@ async def test_additional_displays(hass: HomeAssistant, hass_ws_client) -> None:
     await hass.services.async_call(DOMAIN, "next_scene", {"display": "Küche"}, blocking=True)
     assert events[0].data == {"action": "next", "display": "kuche"}
 
-    # Removing a display removes its entities.
+    # Removing a display removes its entities, and open dashboards are told to start over.
+    events.clear()
     hass.config_entries.async_update_entry(entry, options={"displays": "Flur"})
     await hass.async_block_till_done()
+    assert [event.data for event in events] == [{"action": "reload"}]
     assert hass.states.get("select.mission_control_kuche_scene") is None
     assert er.async_get(hass).async_get("select.mission_control_kuche_scene") is None
     assert hass.states.get("select.mission_control_flur_scene") is not None

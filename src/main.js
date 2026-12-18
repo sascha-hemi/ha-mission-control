@@ -48,7 +48,14 @@ async function createData() {
       localStorage.removeItem('mission_control_tokens');
       location.reload();
     }
-    console.error('Home Assistant nicht erreichbar, nutze Testdaten', err);
+    console.error('Home Assistant nicht erreichbar', err);
+    if (served) {
+      // Auf dem Display nie auf Testdaten ausweichen: Home Assistant startet vielleicht
+      // gerade neu. Hinweis zeigen und es in zehn Sekunden erneut versuchen.
+      document.getElementById('notice').hidden = false;
+      setTimeout(() => location.reload(), 10000);
+      return new Promise(() => {});
+    }
     const mock = createMockData();
     mock.state.source = 'Testdaten (Home Assistant nicht erreichbar)';
     return mock;

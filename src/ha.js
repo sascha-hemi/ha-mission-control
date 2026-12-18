@@ -121,6 +121,16 @@ export async function createHaData({ url, token, display, forceLocal }) {
   }
   const loaded = await loadConfig(connection, display, forceLocal);
   const config = normalize(loaded.config);
+
+  // Nach einem Update oder Neustart von Home Assistant verbindet sich die Seite von selbst
+  // neu. Meldet die Integration dann einen anderen Stand als beim Laden, ist diese Seite
+  // veraltet und laedt sich neu. Das Display braucht dafuer keine Tastatur.
+  connection.addEventListener('ready', async () => {
+    try {
+      const fresh = await connection.sendMessagePromise({ type: 'mission_control/config' });
+      if (config.build && fresh.build && fresh.build !== config.build) location.reload();
+    } catch { /* ohne Integration gibt es nichts zu vergleichen */ }
+  });
   const sceneOptions = config.sceneOptions || {};
 
   const state = {
@@ -459,6 +469,9 @@ export async function createHaData({ url, token, display, forceLocal }) {
       emit('message', { title: d.title || 'Hinweis', text: String(d.text || ''), seconds: Number(d.seconds) || undefined });
     } else if (d.action === 'next') {
       emit('next');
+    } else if (d.action === 'reload') {
+      // Einstellungen wurden geaendert: neu laden, damit die neue Zuordnung gilt.
+      location.reload();
     }
   };
   try {

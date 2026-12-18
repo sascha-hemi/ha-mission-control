@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,15 @@ from .toolpath import ToolpathView
 PLATFORMS = [Platform.SELECT, Platform.NUMBER, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 FRONTEND_DIR = Path(__file__).parent / "frontend"
+_BUILD = "build"
+
+
+def _read_build() -> str:
+    """Identify the installed version and page build, so an open page can tell it is outdated."""
+    version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+    assets = FRONTEND_DIR / "assets"
+    names = sorted(p.name for p in assets.iterdir()) if assets.is_dir() else []
+    return "+".join([version, *names])
 
 SERVICE_SHOW_CAMERA = "show_camera"
 SERVICE_SHOW_MESSAGE = "show_message"
@@ -99,6 +109,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             [StaticPathConfig(URL_BASE, str(FRONTEND_DIR), cache_headers=False)]
         )
     hass.http.register_view(ToolpathView())
+    hass.data.setdefault(DOMAIN, {})[_BUILD] = await hass.async_add_executor_job(_read_build)
 
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_subscribe)
@@ -149,6 +160,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Changed settings may add or remove displays, so set the entry up again."""
     await hass.config_entries.async_reload(entry.entry_id)
+    # Open dashboards read their settings once at start; tell them to start over.
+    hass.bus.async_fire(EVENT, {"action": "reload"})
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -238,6 +251,7 @@ def build_config(hass: HomeAssistant, entry: ConfigEntry, display: Display) -> d
     )
 
     return {
+        "build": hass.data.get(DOMAIN, {}).get(_BUILD),
         "display": display.slug,
         "radius_km": settings.get(CONF_RADIUS_KM, DEFAULT_RADIUS_KM),
         "home": {"latitude": hass.config.latitude, "longitude": hass.config.longitude},
