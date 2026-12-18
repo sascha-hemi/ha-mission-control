@@ -1,0 +1,120 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mission Control",
+        "description": "Wähle, was das Dashboard anzeigen soll. Alle Felder sind freiwillig; ohne Angabe bleibt die jeweilige Szene leer.",
+        "data": {
+          "weather": "Wetter",
+          "flights": "Flugsensor (FlightRadar24 „Flüge im Bereich“)",
+          "radius_km": "Radius des Flugradars",
+          "waste": "Sensor für die Müllabfuhr",
+          "calendar": "Kalender",
+          "printers": "3D-Drucker",
+          "music_players": "Musik-Player (leer = jeder Player, der gerade spielt)",
+          "camera_1_trigger": "Kamera-Einblendung 1: Auslöser",
+          "camera_1": "Kamera-Einblendung 1: Kamera",
+          "camera_2_trigger": "Kamera-Einblendung 2: Auslöser",
+          "camera_2": "Kamera-Einblendung 2: Kamera"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Mission Control ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mission Control",
+        "description": "Wähle, was das Dashboard anzeigen soll. Alle Felder sind freiwillig; ohne Angabe bleibt die jeweilige Szene leer.",
+        "data": {
+          "weather": "Wetter",
+          "flights": "Flugsensor (FlightRadar24 „Flüge im Bereich“)",
+          "radius_km": "Radius des Flugradars",
+          "waste": "Sensor für die Müllabfuhr",
+          "calendar": "Kalender",
+          "printers": "3D-Drucker",
+          "music_players": "Musik-Player (leer = jeder Player, der gerade spielt)",
+          "camera_1_trigger": "Kamera-Einblendung 1: Auslöser",
+          "camera_1": "Kamera-Einblendung 1: Kamera",
+          "camera_2_trigger": "Kamera-Einblendung 2: Auslöser",
+          "camera_2": "Kamera-Einblendung 2: Kamera"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "scene": {
+        "name": "Szene",
+        "state": {
+          "auto": "Automatik",
+          "sky": "Himmel",
+          "radar": "Flugradar",
+          "print": "3D-Druck",
+          "music": "Musik"
+        }
+      }
+    },
+    "number": {
+      "rotate": {
+        "name": "Wechselzeit"
+      }
+    },
+    "switch": {
+      "display": {
+        "name": "Anzeige"
+      },
+      "camera_popups": {
+        "name": "Kamera-Einblendungen"
+      }
+    }
+  },
+  "services": {
+    "show_camera": {
+      "name": "Kamera einblenden",
+      "description": "Blendet eine Kamera auf dem Dashboard ein.",
+      "fields": {
+        "camera": {
+          "name": "Kamera",
+          "description": "Kamera, deren Bild erscheint."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Überschrift der Einblendung."
+        },
+        "subtitle": {
+          "name": "Untertitel",
+          "description": "Kleiner Text daneben."
+        },
+        "seconds": {
+          "name": "Dauer",
+          "description": "Wie lange die Einblendung bleibt."
+        }
+      }
+    },
+    "show_message": {
+      "name": "Meldung einblenden",
+      "description": "Zeigt einen Text groß auf dem Dashboard.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "Der Text der Meldung."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Überschrift der Meldung."
+        },
+        "seconds": {
+          "name": "Dauer",
+          "description": "Wie lange die Meldung bleibt."
+        }
+      }
+    },
+    "next_scene": {
+      "name": "Nächste Szene",
+      "description": "Springt zur nächsten Szene."
+    }
+  }
+}

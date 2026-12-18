@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Control</title>
+<style>
+  :root { --accent: #3fe0d0; --text: #eef3f8; --dim: rgba(238,243,248,.62); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none;
+    font-family: -apple-system, "Inter", "Helvetica Neue", "Segoe UI", sans-serif; color: var(--text); }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
+  .hud.active { opacity: 1; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #fade.on { opacity: 1; }
+
+  /* Himmel */
+  .clock { position: absolute; left: 5vw; bottom: 7vh; text-shadow: 0 2px 30px rgba(0,0,0,.55); }
+  .clock .time { font-size: 17vh; font-weight: 200; letter-spacing: -.02em; line-height: 1;
+    font-variant-numeric: tabular-nums; }
+  .clock .date { font-size: 3.2vh; font-weight: 400; color: var(--dim); margin-top: 1.2vh; }
+  .weather { position: absolute; left: 5vw; top: 7vh; text-shadow: 0 2px 24px rgba(0,0,0,.55); }
+  .weather .temp { font-size: 9vh; font-weight: 200; line-height: 1; }
+  .weather .cond { font-size: 3vh; color: var(--dim); margin-top: .8vh; }
+  .side { position: absolute; right: 5vw; bottom: 7vh; text-align: right; text-shadow: 0 2px 24px rgba(0,0,0,.55); }
+  .side .row { margin-top: 2.2vh; }
+  .side .label { font-size: 1.7vh; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+  .side .value { font-size: 3vh; font-weight: 300; margin-top: .3vh; }
+
+  /* Radar */
+  .radar-title { position: absolute; left: 4vw; top: 5vh; }
+  .radar-title .h { font-size: 1.8vh; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); }
+  .radar-title .n { font-size: 8vh; font-weight: 200; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .radar-title .s { font-size: 2.2vh; color: var(--dim); }
+  .flights { position: absolute; right: 4vw; top: 5vh; width: 25vw; font-variant-numeric: tabular-nums; }
+  .flights .f { display: grid; grid-template-columns: 1fr auto; gap: .2vh 1.5vw; padding: 1.2vh 0;
+    border-bottom: 1px solid rgba(63,224,208,.18); }
+  .flights .cs { font-size: 2.6vh; font-weight: 500; }
+  .flights .rt { font-size: 1.9vh; color: var(--dim); }
+  .flights .al { font-size: 2.2vh; text-align: right; color: var(--accent); }
+  .flights .sp { font-size: 1.9vh; text-align: right; color: var(--dim); }
+
+  /* 3D-Druck */
+  .label { font-size: 1.7vh; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+  .print-main { position: absolute; left: 4vw; top: 6vh; width: 34vw; text-shadow: 0 2px 24px rgba(0,0,0,.7); }
+  .print-main .h, .music-text .h { font-size: 1.8vh; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); }
+  .print-main .job { font-size: 3.4vh; font-weight: 400; margin-top: 1vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .print-main .pct { font-size: 22vh; font-weight: 200; line-height: 1; margin-top: 3vh; font-variant-numeric: tabular-nums; }
+  .print-main .pct small { font-size: 7vh; color: var(--dim); margin-left: .6vw; }
+  .print-main .bar { height: .7vh; background: rgba(255,255,255,.12); border-radius: 1vh; margin-top: 2.5vh; overflow: hidden; }
+  .print-main .bar div { height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 2vh var(--accent); transition: width 1s linear; }
+  .print-main .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3vh 2vw; margin-top: 5vh; }
+  .print-main .value { font-size: 3.6vh; font-weight: 300; margin-top: .4vh; font-variant-numeric: tabular-nums; }
+  .print-side { position: absolute; right: 4vw; bottom: 6vh; text-align: right; }
+  .print-side img { width: 16vw; border-radius: 1.4vh; box-shadow: 0 0 0 1px rgba(63,224,208,.35), 0 2vh 6vh rgba(0,0,0,.6); }
+  .print-side #p-others { font-size: 2.2vh; color: var(--dim); margin-top: 1.6vh; }
+
+  /* Musik */
+  #music-bg { position: fixed; inset: -12%; background: #05070c center / cover no-repeat;
+    filter: blur(70px) saturate(1.5) brightness(.5); opacity: 0; transition: opacity .6s; }
+  #music-bg.active { opacity: 1; }
+  .disc { position: absolute; left: 30vw; top: 50vh; width: 39vh; height: 39vh; margin: -19.5vh 0 0 -19.5vh;
+    border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 .4vh rgba(255,255,255,.14), 0 3vh 9vh rgba(0,0,0,.65);
+    animation: spin 28s linear infinite; background: #111; }
+  .disc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .disc i { position: absolute; left: 50%; top: 50%; width: 4.4vh; height: 4.4vh; margin: -2.2vh 0 0 -2.2vh;
+    border-radius: 50%; background: #0a0d12; box-shadow: 0 0 0 .5vh rgba(255,255,255,.25); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .music-text { position: absolute; left: 55vw; right: 4vw; top: 50vh; transform: translateY(-50%);
+    text-shadow: 0 2px 30px rgba(0,0,0,.6); }
+  .music-text .title { font-size: 8vh; font-weight: 300; line-height: 1.08; margin-top: 1.6vh; }
+  .music-text .artist { font-size: 4vh; font-weight: 300; margin-top: 2vh; }
+  .music-text .album { font-size: 2.6vh; color: var(--dim); margin-top: 1vh; }
+
+  /* Ereignis */
+  #event { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none;
+    background: rgba(0,0,0,0); transition: background .5s; }
+  #event.on { background: rgba(0,0,0,.62); }
+  #event .card { width: 62vw; transform: translateY(6vh) scale(.92); opacity: 0;
+    transition: transform .6s cubic-bezier(.2,.9,.2,1), opacity .4s;
+    border-radius: 2.2vh; overflow: hidden; background: #0b1016;
+    box-shadow: 0 0 0 1px rgba(63,224,208,.5), 0 0 9vh rgba(63,224,208,.35), 0 4vh 10vh rgba(0,0,0,.7); }
+  #event.on .card { transform: none; opacity: 1; }
+  #event .media { width: 100%; aspect-ratio: 16/9; display: block; background: #000; object-fit: cover; }
+  #event .bar { display: flex; justify-content: space-between; align-items: baseline; padding: 2vh 2.4vw; }
+  #event .t { font-size: 3.4vh; font-weight: 500; }
+  #event .u { font-size: 2.2vh; color: var(--dim); }
+
+  #event #ev-text { padding: 7vh 4vw 3vh; font-size: 7vh; font-weight: 300; line-height: 1.15; text-align: center; }
+  #blank { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1s; pointer-events: none; }
+  #blank.on { opacity: 1; }
+
+  #fps { position: fixed; left: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace;
+    color: rgba(255,255,255,.4); }
+  #mode { position: fixed; right: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace;
+    color: rgba(255,255,255,.4); }
+</style>
+</head>
+<body>
+<div id="music-bg"></div>
+<canvas id="gl"></canvas>
+
+<div class="hud" id="hud-sky">
+  <div class="weather"><div class="temp" id="w-temp"></div><div class="cond" id="w-cond"></div></div>
+  <div class="clock"><div class="time" id="c-time"></div><div class="date" id="c-date"></div></div>
+  <div class="side" id="sky-side"></div>
+</div>
+
+<div class="hud" id="hud-radar">
+  <div class="radar-title">
+    <div class="h">Luftraum</div>
+    <div class="n" id="r-count">0</div>
+    <div class="s">Flugzeuge im Umkreis von 60 km</div>
+  </div>
+  <div class="flights" id="r-list"></div>
+</div>
+
+<div class="hud" id="hud-print">
+  <div class="print-main">
+    <div class="h" id="p-name"></div>
+    <div class="job" id="p-job"></div>
+    <div class="pct"><span id="p-pct">0</span><small>%</small></div>
+    <div class="bar"><div id="p-bar"></div></div>
+    <div class="grid">
+      <div><div class="label">Schicht</div><div class="value" id="p-layer"></div></div>
+      <div><div class="label">Restzeit</div><div class="value" id="p-rest"></div></div>
+      <div><div class="label">Düse</div><div class="value" id="p-nozzle"></div></div>
+      <div><div class="label">Bett</div><div class="value" id="p-bed"></div></div>
+    </div>
+  </div>
+  <div class="print-side">
+    <img id="p-img" alt="" hidden>
+    <div id="p-others"></div>
+  </div>
+</div>
+
+<div class="hud" id="hud-music">
+  <div class="disc"><img id="m-cover" alt=""><i></i></div>
+  <div class="music-text">
+    <div class="h" id="m-player"></div>
+    <div class="title" id="m-title"></div>
+    <div class="artist" id="m-artist"></div>
+    <div class="album" id="m-album"></div>
+  </div>
+</div>
+
+<div id="fade"></div>
+<div id="event"><div class="card">
+  <canvas class="media" id="ev-canvas" width="960" height="540"></canvas>
+  <img class="media" id="ev-img" alt="" hidden>
+  <div id="ev-text" hidden></div>
+  <div class="bar"><div class="t" id="ev-title"></div><div class="u" id="ev-sub"></div></div>
+</div></div>
+<div id="blank"></div>
+<div id="fps"></div>
+<div id="mode"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

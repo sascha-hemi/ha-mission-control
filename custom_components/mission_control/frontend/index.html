@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Control</title>
+<style>:root{--accent:#3fe0d0;--text:#eef3f8;--dim:#eef3f89e}*{box-sizing:border-box}[hidden]{display:none!important}html,body{cursor:none;height:100%;color:var(--text);background:#000;margin:0;font-family:-apple-system,Inter,Helvetica Neue,Segoe UI,sans-serif;overflow:hidden}canvas#gl{width:100%;height:100%;display:block;position:fixed;inset:0}.hud{pointer-events:none;opacity:0;transition:opacity .6s;position:fixed;inset:0}.hud.active{opacity:1}#fade{opacity:0;pointer-events:none;background:#000;transition:opacity .6s;position:fixed;inset:0}#fade.on{opacity:1}.clock{text-shadow:0 2px 30px #0000008c;position:absolute;bottom:7vh;left:5vw}.clock .time{letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-size:17vh;font-weight:200;line-height:1}.clock .date{color:var(--dim);margin-top:1.2vh;font-size:3.2vh;font-weight:400}.weather{text-shadow:0 2px 24px #0000008c;position:absolute;top:7vh;left:5vw}.weather .temp{font-size:9vh;font-weight:200;line-height:1}.weather .cond{color:var(--dim);margin-top:.8vh;font-size:3vh}.side{text-align:right;text-shadow:0 2px 24px #0000008c;position:absolute;bottom:7vh;right:5vw}.side .row{margin-top:2.2vh}.side .label{letter-spacing:.18em;text-transform:uppercase;color:var(--dim);font-size:1.7vh}.side .value{margin-top:.3vh;font-size:3vh;font-weight:300}.radar-title{position:absolute;top:5vh;left:4vw}.radar-title .h{letter-spacing:.32em;text-transform:uppercase;color:var(--accent);font-size:1.8vh}.radar-title .n{font-variant-numeric:tabular-nums;font-size:8vh;font-weight:200;line-height:1.05}.radar-title .s{color:var(--dim);font-size:2.2vh}.flights{font-variant-numeric:tabular-nums;width:25vw;position:absolute;top:5vh;right:4vw}.flights .f{border-bottom:1px solid #3fe0d02e;grid-template-columns:1fr auto;gap:.2vh 1.5vw;padding:1.2vh 0;display:grid}.flights .cs{font-size:2.6vh;font-weight:500}.flights .rt{color:var(--dim);font-size:1.9vh}.flights .al{text-align:right;color:var(--accent);font-size:2.2vh}.flights .sp{text-align:right;color:var(--dim);font-size:1.9vh}.label{letter-spacing:.18em;text-transform:uppercase;color:var(--dim);font-size:1.7vh}.print-main{text-shadow:0 2px 24px #000000b3;width:34vw;position:absolute;top:6vh;left:4vw}.print-main .h,.music-text .h{letter-spacing:.32em;text-transform:uppercase;color:var(--accent);font-size:1.8vh}.print-main .job{text-overflow:ellipsis;white-space:nowrap;margin-top:1vh;font-size:3.4vh;font-weight:400;overflow:hidden}.print-main .pct{font-variant-numeric:tabular-nums;margin-top:3vh;font-size:22vh;font-weight:200;line-height:1}.print-main .pct small{color:var(--dim);margin-left:.6vw;font-size:7vh}.print-main .bar{background:#ffffff1f;border-radius:1vh;height:.7vh;margin-top:2.5vh;overflow:hidden}.print-main .bar div{background:var(--accent);width:0;height:100%;box-shadow:0 0 2vh var(--accent);transition:width 1s linear}.print-main .grid{grid-template-columns:1fr 1fr;gap:3vh 2vw;margin-top:5vh;display:grid}.print-main .value{font-variant-numeric:tabular-nums;margin-top:.4vh;font-size:3.6vh;font-weight:300}.print-side{text-align:right;position:absolute;bottom:6vh;right:4vw}.print-side img{border-radius:1.4vh;width:16vw;box-shadow:0 0 0 1px #3fe0d059,0 2vh 6vh #0009}.print-side #p-others{color:var(--dim);margin-top:1.6vh;font-size:2.2vh}#music-bg{filter:blur(70px)saturate(1.5)brightness(.5);opacity:0;background:#05070c 50%/cover no-repeat;transition:opacity .6s;position:fixed;inset:-12%}#music-bg.active{opacity:1}.disc{background:#111;border-radius:50%;width:39vh;height:39vh;margin:-19.5vh 0 0 -19.5vh;animation:28s linear infinite spin;position:absolute;top:50vh;left:30vw;overflow:hidden;box-shadow:0 0 0 .4vh #ffffff24,0 3vh 9vh #000000a6}.disc img{object-fit:cover;width:100%;height:100%;display:block}.disc i{background:#0a0d12;border-radius:50%;width:4.4vh;height:4.4vh;margin:-2.2vh 0 0 -2.2vh;position:absolute;top:50%;left:50%;box-shadow:0 0 0 .5vh #ffffff40}@keyframes spin{to{transform:rotate(360deg)}}.music-text{text-shadow:0 2px 30px #0009;position:absolute;top:50vh;left:55vw;right:4vw;transform:translateY(-50%)}.music-text .title{margin-top:1.6vh;font-size:8vh;font-weight:300;line-height:1.08}.music-text .artist{margin-top:2vh;font-size:4vh;font-weight:300}.music-text .album{color:var(--dim);margin-top:1vh;font-size:2.6vh}#event{pointer-events:none;background:0 0;place-items:center;transition:background .5s;display:grid;position:fixed;inset:0}#event.on{background:#0000009e}#event .card{opacity:0;background:#0b1016;border-radius:2.2vh;width:62vw;transition:transform .6s cubic-bezier(.2,.9,.2,1),opacity .4s;overflow:hidden;transform:translateY(6vh)scale(.92);box-shadow:0 0 0 1px #3fe0d080,0 0 9vh #3fe0d059,0 4vh 10vh #000000b3}#event.on .card{opacity:1;transform:none}#event .media{aspect-ratio:16/9;object-fit:cover;background:#000;width:100%;display:block}#event .bar{justify-content:space-between;align-items:baseline;padding:2vh 2.4vw;display:flex}#event .t{font-size:3.4vh;font-weight:500}#event .u{color:var(--dim);font-size:2.2vh}#event #ev-text{text-align:center;padding:7vh 4vw 3vh;font-size:7vh;font-weight:300;line-height:1.15}#blank{opacity:0;pointer-events:none;background:#000;transition:opacity 1s;position:fixed;inset:0}#blank.on{opacity:1}#fps{color:#fff6;font:11px ui-monospace,Menlo,monospace;position:fixed;bottom:6px;left:8px}#mode{color:#fff6;font:11px ui-monospace,Menlo,monospace;position:fixed;bottom:6px;right:8px}</style>
+  <script type="module" crossorigin src="./assets/index-D3Zy18iI.js"></script>
+</head>
+<body>
+<div id="music-bg"></div>
+<canvas id="gl"></canvas>
+
+<div class="hud" id="hud-sky">
+  <div class="weather"><div class="temp" id="w-temp"></div><div class="cond" id="w-cond"></div></div>
+  <div class="clock"><div class="time" id="c-time"></div><div class="date" id="c-date"></div></div>
+  <div class="side" id="sky-side"></div>
+</div>
+
+<div class="hud" id="hud-radar">
+  <div class="radar-title">
+    <div class="h">Luftraum</div>
+    <div class="n" id="r-count">0</div>
+    <div class="s">Flugzeuge im Umkreis von 60 km</div>
+  </div>
+  <div class="flights" id="r-list"></div>
+</div>
+
+<div class="hud" id="hud-print">
+  <div class="print-main">
+    <div class="h" id="p-name"></div>
+    <div class="job" id="p-job"></div>
+    <div class="pct"><span id="p-pct">0</span><small>%</small></div>
+    <div class="bar"><div id="p-bar"></div></div>
+    <div class="grid">
+      <div><div class="label">Schicht</div><div class="value" id="p-layer"></div></div>
+      <div><div class="label">Restzeit</div><div class="value" id="p-rest"></div></div>
+      <div><div class="label">Düse</div><div class="value" id="p-nozzle"></div></div>
+      <div><div class="label">Bett</div><div class="value" id="p-bed"></div></div>
+    </div>
+  </div>
+  <div class="print-side">
+    <img id="p-img" alt="" hidden>
+    <div id="p-others"></div>
+  </div>
+</div>
+
+<div class="hud" id="hud-music">
+  <div class="disc"><img id="m-cover" alt=""><i></i></div>
+  <div class="music-text">
+    <div class="h" id="m-player"></div>
+    <div class="title" id="m-title"></div>
+    <div class="artist" id="m-artist"></div>
+    <div class="album" id="m-album"></div>
+  </div>
+</div>
+
+<div id="fade"></div>
+<div id="event"><div class="card">
+  <canvas class="media" id="ev-canvas" width="960" height="540"></canvas>
+  <img class="media" id="ev-img" alt="" hidden>
+  <div id="ev-text" hidden></div>
+  <div class="bar"><div class="t" id="ev-title"></div><div class="u" id="ev-sub"></div></div>
+</div></div>
+<div id="blank"></div>
+<div id="fps"></div>
+<div id="mode"></div>
+
+</body>
+</html>

@@ -1,0 +1,35 @@
+show_camera:
+  fields:
+    camera:
+      required: true
+      selector:
+        entity:
+          domain: camera
+    title:
+      selector:
+        text:
+    subtitle:
+      selector:
+        text:
+    seconds:
+      selector:
+        number:
+          min: 3
+          max: 120
+          unit_of_measurement: s
+show_message:
+  fields:
+    text:
+      required: true
+      selector:
+        text:
+    title:
+      selector:
+        text:
+    seconds:
+      selector:
+        number:
+          min: 3
+          max: 120
+          unit_of_measurement: s
+next_scene:

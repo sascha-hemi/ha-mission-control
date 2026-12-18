@@ -1,0 +1,120 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mission Control",
+        "description": "Choose what the dashboard shows. Every field is optional; a scene without data stays empty.",
+        "data": {
+          "weather": "Weather",
+          "flights": "Flight sensor (FlightRadar24 \"current in area\")",
+          "radius_km": "Radar radius",
+          "waste": "Waste collection sensor",
+          "calendar": "Calendar",
+          "printers": "3D printers",
+          "music_players": "Music players (empty = any player that is playing)",
+          "camera_1_trigger": "Camera pop-up 1: trigger",
+          "camera_1": "Camera pop-up 1: camera",
+          "camera_2_trigger": "Camera pop-up 2: trigger",
+          "camera_2": "Camera pop-up 2: camera"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Mission Control is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mission Control",
+        "description": "Choose what the dashboard shows. Every field is optional; a scene without data stays empty.",
+        "data": {
+          "weather": "Weather",
+          "flights": "Flight sensor (FlightRadar24 \"current in area\")",
+          "radius_km": "Radar radius",
+          "waste": "Waste collection sensor",
+          "calendar": "Calendar",
+          "printers": "3D printers",
+          "music_players": "Music players (empty = any player that is playing)",
+          "camera_1_trigger": "Camera pop-up 1: trigger",
+          "camera_1": "Camera pop-up 1: camera",
+          "camera_2_trigger": "Camera pop-up 2: trigger",
+          "camera_2": "Camera pop-up 2: camera"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "scene": {
+        "name": "Scene",
+        "state": {
+          "auto": "Automatic",
+          "sky": "Sky",
+          "radar": "Flight radar",
+          "print": "3D print",
+          "music": "Music"
+        }
+      }
+    },
+    "number": {
+      "rotate": {
+        "name": "Scene duration"
+      }
+    },
+    "switch": {
+      "display": {
+        "name": "Display"
+      },
+      "camera_popups": {
+        "name": "Camera pop-ups"
+      }
+    }
+  },
+  "services": {
+    "show_camera": {
+      "name": "Show camera",
+      "description": "Shows a camera on the dashboard.",
+      "fields": {
+        "camera": {
+          "name": "Camera",
+          "description": "Camera to show."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Heading of the pop-up."
+        },
+        "subtitle": {
+          "name": "Subtitle",
+          "description": "Small text next to it."
+        },
+        "seconds": {
+          "name": "Duration",
+          "description": "How long the pop-up stays."
+        }
+      }
+    },
+    "show_message": {
+      "name": "Show message",
+      "description": "Shows a large text on the dashboard.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "The message text."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Heading of the message."
+        },
+        "seconds": {
+          "name": "Duration",
+          "description": "How long the message stays."
+        }
+      }
+    },
+    "next_scene": {
+      "name": "Next scene",
+      "description": "Jumps to the next scene."
+    }
+  }
+}
