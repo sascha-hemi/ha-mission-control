@@ -17,6 +17,9 @@ show_camera:
           min: 3
           max: 120
           unit_of_measurement: s
+    display:
+      selector:
+        text:
 show_message:
   fields:
     text:
@@ -32,4 +35,11 @@ show_message:
           min: 3
           max: 120
           unit_of_measurement: s
+    display:
+      selector:
+        text:
 next_scene:
+  fields:
+    display:
+      selector:
+        text:

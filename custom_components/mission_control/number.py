@@ -9,13 +9,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DEFAULT_ROTATE_SECONDS
-from .entity import MissionControlEntity
+from .entity import Display, MissionControlEntity, displays
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities([RotateNumber(entry)])
+    async_add_entities(RotateNumber(entry, display) for display in displays(entry))
 
 
 class RotateNumber(MissionControlEntity, RestoreNumber):
@@ -29,8 +29,8 @@ class RotateNumber(MissionControlEntity, RestoreNumber):
     _attr_mode = NumberMode.SLIDER
     _attr_native_value = DEFAULT_ROTATE_SECONDS
 
-    def __init__(self, entry: ConfigEntry) -> None:
-        super().__init__(entry, "rotate")
+    def __init__(self, entry: ConfigEntry, display: Display) -> None:
+        super().__init__(entry, display, "rotate")
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

@@ -5,52 +5,112 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission Control</title>
 <style>
-  :root { --accent: #3fe0d0; --text: #eef3f8; --dim: rgba(238,243,248,.62); }
+  :root { --accent: #3fe0d0; --text: #eef3f8; --dim: rgba(238,243,248,.62); --line: rgba(238,243,248,.14); }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none;
     font-family: -apple-system, "Inter", "Helvetica Neue", "Segoe UI", sans-serif; color: var(--text); }
   canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  .hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
+  .hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s;
+    text-shadow: 0 2px 24px rgba(0,0,0,.55); }
   .hud.active { opacity: 1; }
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
   #fade.on { opacity: 1; }
+  .h { font-size: 1.8vh; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); }
+  .label { font-size: 1.7vh; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+  .big { font-size: 8vh; font-weight: 200; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .title-block { position: absolute; left: 4vw; top: 5vh; }
+  .title-block .s { font-size: 2.2vh; color: var(--dim); }
 
   /* Himmel */
-  .clock { position: absolute; left: 5vw; bottom: 7vh; text-shadow: 0 2px 30px rgba(0,0,0,.55); }
-  .clock .time { font-size: 17vh; font-weight: 200; letter-spacing: -.02em; line-height: 1;
-    font-variant-numeric: tabular-nums; }
+  .clock { position: absolute; left: 5vw; bottom: 7vh; }
+  .clock .time { font-size: 17vh; font-weight: 200; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
   .clock .date { font-size: 3.2vh; font-weight: 400; color: var(--dim); margin-top: 1.2vh; }
-  .weather { position: absolute; left: 5vw; top: 7vh; text-shadow: 0 2px 24px rgba(0,0,0,.55); }
+  .weather { position: absolute; left: 5vw; top: 7vh; }
   .weather .temp { font-size: 9vh; font-weight: 200; line-height: 1; }
   .weather .cond { font-size: 3vh; color: var(--dim); margin-top: .8vh; }
-  .side { position: absolute; right: 5vw; bottom: 7vh; text-align: right; text-shadow: 0 2px 24px rgba(0,0,0,.55); }
+  .side { position: absolute; right: 5vw; bottom: 7vh; text-align: right; }
   .side .row { margin-top: 2.2vh; }
-  .side .label { font-size: 1.7vh; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
   .side .value { font-size: 3vh; font-weight: 300; margin-top: .3vh; }
 
+  /* Wettervorhersage */
+  #f-chart { position: absolute; left: 4vw; right: 4vw; top: 27vh; height: 34vh; width: 92vw; overflow: visible; }
+  #f-hours { position: absolute; left: 4vw; right: 4vw; top: 62vh; height: 5vh; }
+  #f-hours span { position: absolute; transform: translateX(-50%); font-size: 1.9vh; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #f-days { position: absolute; left: 4vw; right: 4vw; bottom: 5vh; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1.2vw; }
+  #f-days .day { background: rgba(8,14,22,.42); border: 1px solid var(--line); border-radius: 1.6vh; padding: 1.8vh 1vw; text-align: center; backdrop-filter: blur(10px); }
+  #f-days .wd { font-size: 2vh; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  #f-days svg { width: 6vh; height: 6vh; margin: 1vh 0 .6vh; }
+  #f-days .hi { font-size: 3.4vh; font-weight: 300; }
+  #f-days .lo { font-size: 2.2vh; color: var(--dim); }
+  #f-days .pr { font-size: 1.8vh; color: #7cc4ff; margin-top: .4vh; min-height: 2.2vh; }
+
+  /* Kalender und Muell */
+  .ag-date { position: absolute; left: 4vw; top: 5vh; }
+  .ag-date .num { font-size: 26vh; font-weight: 200; line-height: .95; letter-spacing: -.03em; }
+  .ag-date .wd { font-size: 4.4vh; font-weight: 300; }
+  .ag-date .mo { font-size: 2.6vh; color: var(--dim); margin-top: .6vh; }
+  #a-events { position: absolute; left: 34vw; top: 6vh; width: 36vw; }
+  #a-events .grp { font-size: 1.8vh; letter-spacing: .26em; text-transform: uppercase; color: var(--accent); margin: 3vh 0 1vh; }
+  #a-events .grp:first-child { margin-top: 0; }
+  #a-events .ev { display: grid; grid-template-columns: 9vw 1fr; align-items: baseline; padding: 1.1vh 0; border-bottom: 1px solid var(--line); }
+  #a-events .tm { font-size: 2.4vh; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #a-events .tt { font-size: 3vh; font-weight: 300; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #a-waste { position: absolute; right: 4vw; top: 6vh; width: 20vw; }
+  #a-waste .w { display: flex; justify-content: space-between; align-items: baseline; padding: 1.4vh 0; border-bottom: 1px solid var(--line); }
+  #a-waste .ty { font-size: 2.7vh; font-weight: 300; }
+  #a-waste .dy { font-size: 2.1vh; color: var(--dim); }
+  #a-waste .w.soon .dy { color: #ffcf6b; }
+
+  /* Haus-Status */
+  #h-persons { position: absolute; left: 4vw; top: 16vh; display: flex; gap: 3vw; }
+  #h-persons .p { text-align: center; opacity: .45; }
+  #h-persons .p.home { opacity: 1; }
+  #h-persons .av { width: 15vh; height: 15vh; border-radius: 50%; background: rgba(255,255,255,.08) center / cover; display: grid; place-items: center;
+    font-size: 6vh; font-weight: 200; border: .3vh solid rgba(255,255,255,.18); }
+  #h-persons .p.home .av { border-color: var(--accent); box-shadow: 0 0 5vh rgba(63,224,208,.45); }
+  #h-persons .nm { font-size: 2.8vh; margin-top: 1.4vh; }
+  #h-persons .pl { font-size: 2vh; color: var(--dim); }
+  #h-tiles { position: absolute; left: 4vw; right: 4vw; bottom: 6vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4vw; }
+  #h-tiles .t { background: rgba(8,14,22,.42); border: 1px solid var(--line); border-radius: 1.6vh; padding: 2.2vh 1.4vw; backdrop-filter: blur(10px); }
+  #h-tiles .t.on { border-color: rgba(63,224,208,.55); box-shadow: inset 0 0 4vh rgba(63,224,208,.12); }
+  #h-tiles .v { font-size: 4.6vh; font-weight: 200; margin-top: .6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #h-tiles .d { font-size: 1.9vh; color: var(--dim); margin-top: .4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 2.4vh; }
+
+  /* Energie-Fluss */
+  #e-labels .n { position: absolute; transform: translate(-50%, 0); text-align: center; white-space: nowrap; }
+  #e-labels .nm { font-size: 2vh; color: var(--dim); max-width: 17vw; overflow: hidden; text-overflow: ellipsis; }
+  #e-labels .pw { font-size: 3.2vh; font-weight: 300; font-variant-numeric: tabular-nums; }
+  #e-labels .n.main .pw { font-size: 6vh; font-weight: 200; }
+
+  /* Saugroboter */
+  .vac-map { position: absolute; left: 36vw; right: 5vw; top: 8vh; bottom: 8vh; perspective: 160vh; }
+  .vac-map img { width: 100%; height: 100%; object-fit: contain; transform: rotateX(38deg) rotateZ(-8deg) scale(1.08);
+    filter: drop-shadow(0 0 3vh rgba(63,224,208,.45)) drop-shadow(0 6vh 5vh rgba(0,0,0,.6)); animation: float 9s ease-in-out infinite; }
+  @keyframes float { 50% { transform: rotateX(34deg) rotateZ(-4deg) scale(1.1); } }
+  .vac-stats { position: absolute; left: 4vw; top: 30vh; width: 28vw; display: grid; grid-template-columns: 1fr 1fr; gap: 4vh 2vw; }
+  .vac-stats .value { font-size: 5vh; font-weight: 200; margin-top: .4vh; font-variant-numeric: tabular-nums; }
+
+  /* Uhr (Nachtmodus) */
+  #hud-clock .nc { position: absolute; color: rgba(238,243,248,.32); text-shadow: none; transition: left 4s ease-in-out, top 4s ease-in-out; }
+  #hud-clock .time { font-size: 22vh; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; }
+  #hud-clock .date { font-size: 3vh; margin-top: 1vh; }
+
   /* Radar */
-  .radar-title { position: absolute; left: 4vw; top: 5vh; }
-  .radar-title .h { font-size: 1.8vh; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); }
-  .radar-title .n { font-size: 8vh; font-weight: 200; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .radar-title .s { font-size: 2.2vh; color: var(--dim); }
   .flights { position: absolute; right: 4vw; top: 5vh; width: 25vw; font-variant-numeric: tabular-nums; }
-  .flights .f { display: grid; grid-template-columns: 1fr auto; gap: .2vh 1.5vw; padding: 1.2vh 0;
-    border-bottom: 1px solid rgba(63,224,208,.18); }
+  .flights .f { display: grid; grid-template-columns: 1fr auto; gap: .2vh 1.5vw; padding: 1.2vh 0; border-bottom: 1px solid rgba(63,224,208,.18); }
   .flights .cs { font-size: 2.6vh; font-weight: 500; }
   .flights .rt { font-size: 1.9vh; color: var(--dim); }
   .flights .al { font-size: 2.2vh; text-align: right; color: var(--accent); }
   .flights .sp { font-size: 1.9vh; text-align: right; color: var(--dim); }
 
   /* 3D-Druck */
-  .label { font-size: 1.7vh; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
-  .print-main { position: absolute; left: 4vw; top: 6vh; width: 34vw; text-shadow: 0 2px 24px rgba(0,0,0,.7); }
-  .print-main .h, .music-text .h { font-size: 1.8vh; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); }
+  .print-main { position: absolute; left: 4vw; top: 6vh; width: 34vw; }
   .print-main .job { font-size: 3.4vh; font-weight: 400; margin-top: 1vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .print-main .pct { font-size: 22vh; font-weight: 200; line-height: 1; margin-top: 3vh; font-variant-numeric: tabular-nums; }
   .print-main .pct small { font-size: 7vh; color: var(--dim); margin-left: .6vw; }
-  .print-main .bar { height: .7vh; background: rgba(255,255,255,.12); border-radius: 1vh; margin-top: 2.5vh; overflow: hidden; }
-  .print-main .bar div { height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 2vh var(--accent); transition: width 1s linear; }
+  .bar { height: .7vh; background: rgba(255,255,255,.12); border-radius: 1vh; margin-top: 2.5vh; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 2vh var(--accent); transition: width 1s linear; }
   .print-main .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3vh 2vw; margin-top: 5vh; }
   .print-main .value { font-size: 3.6vh; font-weight: 300; margin-top: .4vh; font-variant-numeric: tabular-nums; }
   .print-side { position: absolute; right: 4vw; bottom: 6vh; text-align: right; }
@@ -68,11 +128,13 @@
   .disc i { position: absolute; left: 50%; top: 50%; width: 4.4vh; height: 4.4vh; margin: -2.2vh 0 0 -2.2vh;
     border-radius: 50%; background: #0a0d12; box-shadow: 0 0 0 .5vh rgba(255,255,255,.25); }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .music-text { position: absolute; left: 55vw; right: 4vw; top: 50vh; transform: translateY(-50%);
-    text-shadow: 0 2px 30px rgba(0,0,0,.6); }
+  .music-text { position: absolute; left: 55vw; right: 4vw; top: 50vh; transform: translateY(-50%); }
   .music-text .title { font-size: 8vh; font-weight: 300; line-height: 1.08; margin-top: 1.6vh; }
   .music-text .artist { font-size: 4vh; font-weight: 300; margin-top: 2vh; }
   .music-text .album { font-size: 2.6vh; color: var(--dim); margin-top: 1vh; }
+  .music-text .times { display: flex; justify-content: space-between; font-size: 1.9vh; color: var(--dim); margin-top: 1vh; font-variant-numeric: tabular-nums; }
+  .music-text .bar { margin-top: 4vh; }
+  .music-text .bar div { transition: none; }
 
   /* Ereignis */
   #event { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none;
@@ -84,18 +146,15 @@
     box-shadow: 0 0 0 1px rgba(63,224,208,.5), 0 0 9vh rgba(63,224,208,.35), 0 4vh 10vh rgba(0,0,0,.7); }
   #event.on .card { transform: none; opacity: 1; }
   #event .media { width: 100%; aspect-ratio: 16/9; display: block; background: #000; object-fit: cover; }
-  #event .bar { display: flex; justify-content: space-between; align-items: baseline; padding: 2vh 2.4vw; }
+  #event .evbar { display: flex; justify-content: space-between; align-items: baseline; padding: 2vh 2.4vw; }
   #event .t { font-size: 3.4vh; font-weight: 500; }
   #event .u { font-size: 2.2vh; color: var(--dim); }
-
   #event #ev-text { padding: 7vh 4vw 3vh; font-size: 7vh; font-weight: 300; line-height: 1.15; text-align: center; }
   #blank { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1s; pointer-events: none; }
   #blank.on { opacity: 1; }
 
-  #fps { position: fixed; left: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace;
-    color: rgba(255,255,255,.4); }
-  #mode { position: fixed; right: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace;
-    color: rgba(255,255,255,.4); }
+  #fps { position: fixed; left: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,.4); }
+  #mode { position: fixed; right: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,.4); }
 </style>
 </head>
 <body>
@@ -108,11 +167,45 @@
   <div class="side" id="sky-side"></div>
 </div>
 
+<div class="hud" id="hud-forecast">
+  <div class="title-block"><div class="h">Vorhersage</div><div class="big" id="f-now"></div><div class="s" id="f-sub"></div></div>
+  <svg id="f-chart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg>
+  <div id="f-hours"></div>
+  <div id="f-days"></div>
+</div>
+
+<div class="hud" id="hud-agenda">
+  <div class="ag-date"><div class="h">Heute</div><div class="num" id="a-num"></div><div class="wd" id="a-wd"></div><div class="mo" id="a-mo"></div></div>
+  <div id="a-events"></div>
+  <div id="a-waste"></div>
+</div>
+
+<div class="hud" id="hud-house">
+  <div class="title-block"><div class="h">Zuhause</div></div>
+  <div id="h-persons"></div>
+  <div id="h-tiles"></div>
+</div>
+
+<div class="hud" id="hud-energy">
+  <div class="title-block"><div class="h">Energie</div><div class="big" id="e-total"></div><div class="s" id="e-sub"></div></div>
+  <div id="e-labels"></div>
+</div>
+
+<div class="hud" id="hud-vacuum">
+  <div class="title-block"><div class="h" id="v-name"></div><div class="big" id="v-status"></div></div>
+  <div class="vac-stats">
+    <div><div class="label">Akku</div><div class="value" id="v-battery"></div></div>
+    <div><div class="label">Fläche</div><div class="value" id="v-area"></div></div>
+    <div><div class="label">Dauer</div><div class="value" id="v-time"></div></div>
+  </div>
+  <div class="vac-map"><img id="v-map" alt=""></div>
+</div>
+
 <div class="hud" id="hud-radar">
-  <div class="radar-title">
+  <div class="title-block">
     <div class="h">Luftraum</div>
-    <div class="n" id="r-count">0</div>
-    <div class="s">Flugzeuge im Umkreis von 60 km</div>
+    <div class="big" id="r-count">0</div>
+    <div class="s" id="r-sub"></div>
   </div>
   <div class="flights" id="r-list"></div>
 </div>
@@ -143,17 +236,22 @@
     <div class="title" id="m-title"></div>
     <div class="artist" id="m-artist"></div>
     <div class="album" id="m-album"></div>
+    <div id="m-progress"><div class="bar"><div id="m-bar"></div></div><div class="times"><span id="m-pos"></span><span id="m-dur"></span></div></div>
   </div>
 </div>
 
+<div class="hud" id="hud-clock">
+  <div class="nc" id="n-box"><div class="time" id="n-time"></div><div class="date" id="n-date"></div></div>
+</div>
+
 <div id="fade"></div>
+<div id="blank"></div>
 <div id="event"><div class="card">
   <canvas class="media" id="ev-canvas" width="960" height="540"></canvas>
   <img class="media" id="ev-img" alt="" hidden>
   <div id="ev-text" hidden></div>
-  <div class="bar"><div class="t" id="ev-title"></div><div class="u" id="ev-sub"></div></div>
+  <div class="evbar"><div class="t" id="ev-title"></div><div class="u" id="ev-sub"></div></div>
 </div></div>
-<div id="blank"></div>
 <div id="fps"></div>
 <div id="mode"></div>
 

@@ -6,10 +6,19 @@ Entitäten und Dienste mit, um sie aus Home Assistant zu steuern.
 
 ## Szenen
 
-- **Himmel:** Shader-Himmel nach Sonnenstand und Wetter, mit Uhr, Müllabfuhr und Termin.
-- **Flugradar:** 3D-Radar mit den Flugzeugen aus FlightRadar24.
-- **3D-Druck:** Ein Modell wächst mit dem Fortschritt des Druckers (Bambuddy oder Bambu Lab).
-- **Musik:** Cover als Schallplatte, Titel und Interpret des laufenden Players.
+- **Himmel:** Shader-Himmel nach Sonnenstand und Wetter (Wolken, Nebel, Regen, Schnee,
+  Wetterleuchten), Mond mit echter Phase, die hellsten Sterne und einige Sternbilder für
+  Standort und Uhrzeit. Dazu Uhr, Müllabfuhr und nächster Termin.
+- **Wettervorhersage:** Temperaturkurve und Niederschlag der nächsten 24 Stunden, darunter die nächsten Tage.
+- **Kalender und Müll:** Termine der nächsten sieben Tage und die Abfuhrtermine.
+- **Haus-Status:** Wer zu Hause ist, Lichter, Rollläden, offene Türen und Fenster, frei gewählte Kacheln.
+- **Energie-Fluss:** Netz, Solar und die größten Verbraucher als fließende Lichtpunkte.
+- **Flugradar:** 3D-Radar mit den Flugzeugen aus FlightRadar24, Himmelsrichtungen und den Zonen aus Home Assistant als Orten.
+- **3D-Druck:** Das Teil wächst mit dem Fortschritt des Druckers. Mit Bambuddy wird das echte
+  Teil aus den Druckbahnen des laufenden Drucks gezeichnet, sonst ein Platzhalter.
+- **Musik:** Cover als Schallplatte in den Farben des Covers, Titel, Interpret und Fortschritt.
+- **Saugroboter:** Karte, Status, Akku, Fläche und Dauer, solange er fährt.
+- **Uhr:** Gedimmte Uhr auf schwarzem Schirm für die Nacht.
 
 Im automatischen Wechsel erscheinen nur Szenen, die gerade etwas zu zeigen haben.
 
@@ -41,9 +50,35 @@ Die Entitäts-IDs richten sich nach der Sprache von Home Assistant; die Tabelle 
 
 | Dienst | Wirkung |
 |---|---|
-| `mission_control.show_camera` | Blendet eine Kamera ein (`camera`, optional `title`, `subtitle`, `seconds`) |
-| `mission_control.show_message` | Zeigt einen Text groß an (`text`, optional `title`, `seconds`) |
-| `mission_control.next_scene` | Springt zur nächsten Szene |
+| `mission_control.show_camera` | Blendet eine Kamera ein (`camera`, optional `title`, `subtitle`, `seconds`, `display`) |
+| `mission_control.show_message` | Zeigt einen Text groß an (`text`, optional `title`, `seconds`, `display`) |
+| `mission_control.next_scene` | Springt zur nächsten Szene (optional `display`) |
+
+Von selbst erscheinen Einblendungen, wenn ein eingestellter Auslöser angeht (Kamera oder
+Meldung) und wenn ein Druck fertig wird oder scheitert.
+
+### Zeitplan und Anwesenheit
+
+Im Einrichtungsdialog unter „Zeitplan und Anwesenheit“:
+
+- **Nachts** zeigt das Display in einem Zeitfenster nur eine gedimmte Uhr oder bleibt dunkel.
+- **Morgens** zeigt es in einem Zeitfenster die Tagesübersicht (Kalender und Müll).
+- **Niemand zu Hause:** Der Schirm bleibt dunkel, solange keine der gewählten Personen zu Hause ist.
+
+Vorrang haben in dieser Reihenfolge: Anzeige aus, niemand zu Hause, Nacht, fest gewählte
+Szene, Morgen, Automatik. Einblendungen erscheinen auch nachts, nur nicht bei ausgeschalteter Anzeige.
+
+### Mehrere Displays
+
+Unter „Weitere Displays“ trägst du Namen ein, zum Beispiel `Küche, Flur`. Jedes Display
+bekommt eigene Entitäten für Szene, Wechselzeit und Schalter. Das Display selbst öffnet die
+Seite mit seinem Namen: `…/mission_control/index.html?display=Küche`.
+
+### Echtes Druckmodell
+
+Für Drucker aus der Bambuddy-Integration holt Mission Control den G-Code des laufenden
+Drucks aus Bambuddy (über dessen gespeicherte Adresse und Schlüssel) und zeichnet daraus
+die Bahnen. Das geht nur, solange gedruckt wird und Bambuddy die Datei vom Drucker holen konnte.
 
 ## Entwicklung
 

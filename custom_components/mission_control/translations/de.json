@@ -3,19 +3,90 @@
     "step": {
       "user": {
         "title": "Mission Control",
-        "description": "Wähle, was das Dashboard anzeigen soll. Alle Felder sind freiwillig; ohne Angabe bleibt die jeweilige Szene leer.",
-        "data": {
-          "weather": "Wetter",
-          "flights": "Flugsensor (FlightRadar24 „Flüge im Bereich“)",
-          "radius_km": "Radius des Flugradars",
-          "waste": "Sensor für die Müllabfuhr",
-          "calendar": "Kalender",
-          "printers": "3D-Drucker",
-          "music_players": "Musik-Player (leer = jeder Player, der gerade spielt)",
-          "camera_1_trigger": "Kamera-Einblendung 1: Auslöser",
-          "camera_1": "Kamera-Einblendung 1: Kamera",
-          "camera_2_trigger": "Kamera-Einblendung 2: Auslöser",
-          "camera_2": "Kamera-Einblendung 2: Kamera"
+        "description": "Wähle, was das Dashboard anzeigen soll. Alle Felder sind freiwillig; ohne Angabe bleibt die jeweilige Szene weg.",
+        "sections": {
+          "weather": {
+            "name": "Wetter",
+            "data": {
+              "weather": "Wetter"
+            }
+          },
+          "agenda": {
+            "name": "Kalender und Müll",
+            "data": {
+              "calendars": "Kalender",
+              "waste_sensors": "Sensoren der Müllabfuhr (Waste Collection Schedule)"
+            }
+          },
+          "house": {
+            "name": "Haus-Status",
+            "data": {
+              "persons": "Personen",
+              "info_entities": "Weitere Kacheln (beliebige Entität, z. B. „Waschmaschine läuft“)"
+            }
+          },
+          "energy": {
+            "name": "Energie-Fluss",
+            "data": {
+              "grid_power": "Netzbezug (Leistung)",
+              "feed_in_power": "Einspeisung (Leistung)",
+              "solar_power": "Solarleistung",
+              "consumers": "Verbraucher (Leistungssensoren)"
+            }
+          },
+          "flights": {
+            "name": "Flugradar",
+            "data": {
+              "flights": "Flugsensor (FlightRadar24 „Flüge im Bereich“)",
+              "radius_km": "Radius des Flugradars"
+            }
+          },
+          "printers": {
+            "name": "3D-Drucker",
+            "data": {
+              "printers": "Drucker (Geräte von Bambuddy oder Bambu Lab)"
+            }
+          },
+          "music": {
+            "name": "Musik",
+            "data": {
+              "music_players": "Player (leer = jeder Player, der gerade spielt)"
+            }
+          },
+          "vacuum": {
+            "name": "Saugroboter",
+            "data": {
+              "vacuum": "Saugroboter",
+              "vacuum_map": "Karte (Kamera oder Bild mit der gezeichneten Karte)"
+            }
+          },
+          "popups": {
+            "name": "Einblendungen",
+            "data": {
+              "camera_1_trigger": "Kamera-Einblendung 1: Auslöser",
+              "camera_1": "Kamera-Einblendung 1: Kamera",
+              "camera_2_trigger": "Kamera-Einblendung 2: Auslöser",
+              "camera_2": "Kamera-Einblendung 2: Kamera",
+              "message_triggers": "Meldung, wenn eine dieser Entitäten angeht oder auslöst"
+            }
+          },
+          "behavior": {
+            "name": "Zeitplan und Anwesenheit",
+            "data": {
+              "presence_blank": "Schirm dunkel, wenn keine der Personen zu Hause ist",
+              "night_mode": "Nachts",
+              "night_start": "Nacht von",
+              "night_end": "Nacht bis",
+              "morning_start": "Tagesübersicht zeigen von",
+              "morning_end": "Tagesübersicht zeigen bis"
+            }
+          },
+          "displays": {
+            "name": "Weitere Displays",
+            "data": {
+              "displays": "Namen, durch Komma getrennt (jedes bekommt eigene Szene, Wechselzeit und Schalter)"
+            }
+          }
         }
       }
     },
@@ -27,20 +98,100 @@
     "step": {
       "init": {
         "title": "Mission Control",
-        "description": "Wähle, was das Dashboard anzeigen soll. Alle Felder sind freiwillig; ohne Angabe bleibt die jeweilige Szene leer.",
-        "data": {
-          "weather": "Wetter",
-          "flights": "Flugsensor (FlightRadar24 „Flüge im Bereich“)",
-          "radius_km": "Radius des Flugradars",
-          "waste": "Sensor für die Müllabfuhr",
-          "calendar": "Kalender",
-          "printers": "3D-Drucker",
-          "music_players": "Musik-Player (leer = jeder Player, der gerade spielt)",
-          "camera_1_trigger": "Kamera-Einblendung 1: Auslöser",
-          "camera_1": "Kamera-Einblendung 1: Kamera",
-          "camera_2_trigger": "Kamera-Einblendung 2: Auslöser",
-          "camera_2": "Kamera-Einblendung 2: Kamera"
+        "description": "Wähle, was das Dashboard anzeigen soll. Alle Felder sind freiwillig; ohne Angabe bleibt die jeweilige Szene weg.",
+        "sections": {
+          "weather": {
+            "name": "Wetter",
+            "data": {
+              "weather": "Wetter"
+            }
+          },
+          "agenda": {
+            "name": "Kalender und Müll",
+            "data": {
+              "calendars": "Kalender",
+              "waste_sensors": "Sensoren der Müllabfuhr (Waste Collection Schedule)"
+            }
+          },
+          "house": {
+            "name": "Haus-Status",
+            "data": {
+              "persons": "Personen",
+              "info_entities": "Weitere Kacheln (beliebige Entität, z. B. „Waschmaschine läuft“)"
+            }
+          },
+          "energy": {
+            "name": "Energie-Fluss",
+            "data": {
+              "grid_power": "Netzbezug (Leistung)",
+              "feed_in_power": "Einspeisung (Leistung)",
+              "solar_power": "Solarleistung",
+              "consumers": "Verbraucher (Leistungssensoren)"
+            }
+          },
+          "flights": {
+            "name": "Flugradar",
+            "data": {
+              "flights": "Flugsensor (FlightRadar24 „Flüge im Bereich“)",
+              "radius_km": "Radius des Flugradars"
+            }
+          },
+          "printers": {
+            "name": "3D-Drucker",
+            "data": {
+              "printers": "Drucker (Geräte von Bambuddy oder Bambu Lab)"
+            }
+          },
+          "music": {
+            "name": "Musik",
+            "data": {
+              "music_players": "Player (leer = jeder Player, der gerade spielt)"
+            }
+          },
+          "vacuum": {
+            "name": "Saugroboter",
+            "data": {
+              "vacuum": "Saugroboter",
+              "vacuum_map": "Karte (Kamera oder Bild mit der gezeichneten Karte)"
+            }
+          },
+          "popups": {
+            "name": "Einblendungen",
+            "data": {
+              "camera_1_trigger": "Kamera-Einblendung 1: Auslöser",
+              "camera_1": "Kamera-Einblendung 1: Kamera",
+              "camera_2_trigger": "Kamera-Einblendung 2: Auslöser",
+              "camera_2": "Kamera-Einblendung 2: Kamera",
+              "message_triggers": "Meldung, wenn eine dieser Entitäten angeht oder auslöst"
+            }
+          },
+          "behavior": {
+            "name": "Zeitplan und Anwesenheit",
+            "data": {
+              "presence_blank": "Schirm dunkel, wenn keine der Personen zu Hause ist",
+              "night_mode": "Nachts",
+              "night_start": "Nacht von",
+              "night_end": "Nacht bis",
+              "morning_start": "Tagesübersicht zeigen von",
+              "morning_end": "Tagesübersicht zeigen bis"
+            }
+          },
+          "displays": {
+            "name": "Weitere Displays",
+            "data": {
+              "displays": "Namen, durch Komma getrennt (jedes bekommt eigene Szene, Wechselzeit und Schalter)"
+            }
+          }
         }
+      }
+    }
+  },
+  "selector": {
+    "night_mode": {
+      "options": {
+        "none": "Nichts ändern",
+        "clock": "Nur eine gedimmte Uhr",
+        "dark": "Schirm dunkel"
       }
     }
   },
@@ -51,9 +202,15 @@
         "state": {
           "auto": "Automatik",
           "sky": "Himmel",
+          "forecast": "Wettervorhersage",
+          "agenda": "Kalender und Müll",
+          "house": "Haus-Status",
+          "energy": "Energie-Fluss",
           "radar": "Flugradar",
           "print": "3D-Druck",
-          "music": "Musik"
+          "music": "Musik",
+          "vacuum": "Saugroboter",
+          "clock": "Uhr"
         }
       }
     },
@@ -91,6 +248,10 @@
         "seconds": {
           "name": "Dauer",
           "description": "Wie lange die Einblendung bleibt."
+        },
+        "display": {
+          "name": "Display",
+          "description": "Name eines weiteren Displays. Leer = alle Displays."
         }
       }
     },
@@ -109,12 +270,22 @@
         "seconds": {
           "name": "Dauer",
           "description": "Wie lange die Meldung bleibt."
+        },
+        "display": {
+          "name": "Display",
+          "description": "Name eines weiteren Displays. Leer = alle Displays."
         }
       }
     },
     "next_scene": {
       "name": "Nächste Szene",
-      "description": "Springt zur nächsten Szene."
+      "description": "Springt zur nächsten Szene.",
+      "fields": {
+        "display": {
+          "name": "Display",
+          "description": "Name eines weiteren Displays. Leer = alle Displays."
+        }
+      }
     }
   }
 }

@@ -20,23 +20,42 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
-    CONF_CALENDAR,
+    CONF_CALENDARS,
     CONF_CAMERA_1,
     CONF_CAMERA_1_TRIGGER,
     CONF_CAMERA_2,
     CONF_CAMERA_2_TRIGGER,
+    CONF_CONSUMERS,
+    CONF_FEED_IN_POWER,
     CONF_FLIGHTS,
+    CONF_GRID_POWER,
+    CONF_INFO_ENTITIES,
+    CONF_MESSAGE_TRIGGERS,
+    CONF_MORNING_END,
+    CONF_MORNING_START,
     CONF_MUSIC_PLAYERS,
+    CONF_NIGHT_END,
+    CONF_NIGHT_MODE,
+    CONF_NIGHT_START,
+    CONF_PERSONS,
+    CONF_PRESENCE_BLANK,
     CONF_PRINTERS,
     CONF_RADIUS_KM,
-    CONF_WASTE,
+    CONF_SOLAR_POWER,
+    CONF_VACUUM,
+    CONF_VACUUM_MAP,
+    CONF_WASTE_SENSORS,
     CONF_WEATHER,
     DEFAULT_RADIUS_KM,
     DOMAIN,
     EVENT,
+    LEGACY_CALENDAR,
+    LEGACY_WASTE,
     PRINTER_ROLES,
     URL_BASE,
 )
+from .entity import Display, displays, find_display
+from .toolpath import ToolpathView
 
 PLATFORMS = [Platform.SELECT, Platform.NUMBER, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -47,12 +66,14 @@ SERVICE_SHOW_MESSAGE = "show_message"
 SERVICE_NEXT_SCENE = "next_scene"
 
 _SECONDS = vol.All(vol.Coerce(float), vol.Range(min=3, max=120))
+_DISPLAY = {vol.Optional("display"): cv.string}
 SHOW_CAMERA_SCHEMA = vol.Schema(
     {
         vol.Required("camera"): cv.entity_id,
         vol.Optional("title"): cv.string,
         vol.Optional("subtitle"): cv.string,
         vol.Optional("seconds"): _SECONDS,
+        **_DISPLAY,
     }
 )
 SHOW_MESSAGE_SCHEMA = vol.Schema(
@@ -60,8 +81,15 @@ SHOW_MESSAGE_SCHEMA = vol.Schema(
         vol.Required("text"): cv.string,
         vol.Optional("title"): cv.string,
         vol.Optional("seconds"): _SECONDS,
+        **_DISPLAY,
     }
 )
+NEXT_SCENE_SCHEMA = vol.Schema(_DISPLAY)
+
+
+def _entry(hass: HomeAssistant) -> ConfigEntry | None:
+    entries = hass.config_entries.async_entries(DOMAIN)
+    return entries[0] if entries else None
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -70,34 +98,57 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL_BASE, str(FRONTEND_DIR), cache_headers=False)]
         )
+    hass.http.register_view(ToolpathView())
 
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_subscribe)
 
     # The services put a command on the event bus; open dashboards receive it
-    # through their mission_control/subscribe subscription.
+    # through their mission_control/subscribe subscription. A command without
+    # "display" goes to every display.
+    def fire(action: str, call: ServiceCall) -> None:
+        data = {"action": action, **call.data}
+        entry = _entry(hass)
+        if "display" in data and entry is not None:
+            data["display"] = find_display(entry, data["display"]).slug
+        hass.bus.async_fire(EVENT, data)
+
     @callback
     def show_camera(call: ServiceCall) -> None:
-        hass.bus.async_fire(EVENT, {"action": "camera", **call.data})
+        fire("camera", call)
 
     @callback
     def show_message(call: ServiceCall) -> None:
-        hass.bus.async_fire(EVENT, {"action": "message", **call.data})
+        fire("message", call)
 
     @callback
     def next_scene(call: ServiceCall) -> None:
-        hass.bus.async_fire(EVENT, {"action": "next"})
+        fire("next", call)
 
     hass.services.async_register(DOMAIN, SERVICE_SHOW_CAMERA, show_camera, SHOW_CAMERA_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SHOW_MESSAGE, show_message, SHOW_MESSAGE_SCHEMA)
-    hass.services.async_register(DOMAIN, SERVICE_NEXT_SCENE, next_scene)
+    hass.services.async_register(DOMAIN, SERVICE_NEXT_SCENE, next_scene, NEXT_SCENE_SCHEMA)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Create the control entities."""
+    """Create the control entities of every display."""
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Remove the device (and with it the entities) of a display that is no longer configured.
+    wanted = {display.device_identifier(entry) for display in displays(entry)}
+    device_registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
+        if not device.identifiers & wanted:
+            device_registry.async_remove_device(device.id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Changed settings may add or remove displays, so set the entry up again."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -125,7 +176,29 @@ def _printer_entities(hass: HomeAssistant, device_id: str) -> dict[str, str]:
     return found
 
 
-def build_config(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+def _vacuum(hass: HomeAssistant, settings: dict[str, Any]) -> dict[str, Any]:
+    """The vacuum, its map and the sensors of the same device worth showing."""
+    entity_id = settings.get(CONF_VACUUM)
+    if not entity_id:
+        return {}
+    found: dict[str, Any] = {"entity": entity_id, "map": settings.get(CONF_VACUUM_MAP)}
+    registry = er.async_get(hass)
+    entry = registry.async_get(entity_id)
+    if entry is None or entry.device_id is None:
+        return found
+    for sensor in er.async_entries_for_device(registry, entry.device_id):
+        if sensor.domain != "sensor":
+            continue
+        if (sensor.device_class or sensor.original_device_class) == "battery":
+            found.setdefault("battery", sensor.entity_id)
+        elif "current_statistics_area" in sensor.unique_id or "current_statistics_area" in sensor.entity_id:
+            found.setdefault("area", sensor.entity_id)
+        elif "current_statistics_time" in sensor.unique_id or "current_statistics_time" in sensor.entity_id:
+            found.setdefault("time", sensor.entity_id)
+    return found
+
+
+def build_config(hass: HomeAssistant, entry: ConfigEntry, display: Display) -> dict[str, Any]:
     """Build what the dashboard needs to know: which entities to read."""
     settings = {**entry.data, **entry.options}
     entity_registry = er.async_get(hass)
@@ -138,7 +211,9 @@ def build_config(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             continue
         printers.append(
             {
-                "name": device.name_by_user or device.name or "Printer",
+                "id": device_id,
+                # Bambuddy appends "(model / serial)" to the device name; keep the part before it.
+                "name": (device.name_by_user or device.name or "Printer").split(" (")[0],
                 "entities": _printer_entities(hass, device_id),
             }
         )
@@ -153,21 +228,47 @@ def build_config(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     ]
 
     def control(platform: str, key: str) -> str | None:
-        return entity_registry.async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}")
+        return entity_registry.async_get_entity_id(platform, DOMAIN, display.unique_id(entry, key))
+
+    calendars = settings.get(CONF_CALENDARS) or (
+        [settings[LEGACY_CALENDAR]] if settings.get(LEGACY_CALENDAR) else []
+    )
+    waste_sensors = settings.get(CONF_WASTE_SENSORS) or (
+        [settings[LEGACY_WASTE]] if settings.get(LEGACY_WASTE) else []
+    )
 
     return {
+        "display": display.slug,
         "radius_km": settings.get(CONF_RADIUS_KM, DEFAULT_RADIUS_KM),
         "home": {"latitude": hass.config.latitude, "longitude": hass.config.longitude},
         "entities": {
             "sun": "sun.sun",
             "weather": settings.get(CONF_WEATHER),
             "flights": settings.get(CONF_FLIGHTS),
-            "waste": settings.get(CONF_WASTE),
-            "calendar": settings.get(CONF_CALENDAR),
         },
+        "calendars": calendars,
+        "waste_sensors": waste_sensors,
         "printers": printers,
         "music_players": settings.get(CONF_MUSIC_PLAYERS, []),
+        "energy": {
+            "grid": settings.get(CONF_GRID_POWER),
+            "feed_in": settings.get(CONF_FEED_IN_POWER),
+            "solar": settings.get(CONF_SOLAR_POWER),
+            "consumers": settings.get(CONF_CONSUMERS, []),
+        },
+        "vacuum": _vacuum(hass, settings),
+        "persons": settings.get(CONF_PERSONS, []),
+        "info_entities": settings.get(CONF_INFO_ENTITIES, []),
         "camera_events": camera_events,
+        "message_triggers": settings.get(CONF_MESSAGE_TRIGGERS, []),
+        "presence_blank": settings.get(CONF_PRESENCE_BLANK, False),
+        "schedule": {
+            "night_mode": settings.get(CONF_NIGHT_MODE, "none"),
+            "night_start": settings.get(CONF_NIGHT_START),
+            "night_end": settings.get(CONF_NIGHT_END),
+            "morning_start": settings.get(CONF_MORNING_START),
+            "morning_end": settings.get(CONF_MORNING_END),
+        },
         "control": {
             "scene": control("select", "scene"),
             "rotate": control("number", "rotate"),
@@ -177,17 +278,20 @@ def build_config(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     }
 
 
-@websocket_api.websocket_command({vol.Required("type"): "mission_control/config"})
+@websocket_api.websocket_command(
+    {vol.Required("type"): "mission_control/config", vol.Optional("display"): str}
+)
 @callback
 def ws_config(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Return the dashboard configuration."""
-    entries = hass.config_entries.async_entries(DOMAIN)
-    if not entries:
+    """Return the dashboard configuration for one display."""
+    entry = _entry(hass)
+    if entry is None:
         connection.send_error(msg["id"], "not_configured", "Mission Control is not set up")
         return
-    connection.send_result(msg["id"], build_config(hass, entries[0]))
+    display = find_display(entry, msg.get("display"))
+    connection.send_result(msg["id"], build_config(hass, entry, display))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "mission_control/subscribe"})

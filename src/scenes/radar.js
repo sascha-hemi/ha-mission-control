@@ -45,14 +45,14 @@ void main() {
 }
 `;
 
-function makeLabel(text) {
+function makeLabel(text, color = 'rgba(238,243,248,.95)') {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
   ctx.font = '600 34px ui-monospace, Menlo, monospace';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(238,243,248,.95)';
+  ctx.fillStyle = color;
   ctx.fillText(text, 6, 34);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -83,6 +83,7 @@ export class RadarScene {
       }),
     );
     ground.rotation.x = -Math.PI / 2;
+    this.ground = ground;
     this.scene.add(ground);
 
     // Standort in der Mitte
@@ -106,9 +107,25 @@ export class RadarScene {
     }));
     this.scene.add(this.dust);
 
-    this.planeGeo = new THREE.ConeGeometry(0.85, 3.2, 4);
+    // Flugzeug-Silhouette von oben (Nase zeigt nach +z), flach in der Luft liegend
+    const half = [[0, 2.1], [0.24, 1.4], [0.27, 0.55], [2.0, -0.25], [2.0, -0.6], [0.27, -0.3], [0.2, -1.35], [0.8, -1.8], [0.8, -2.05], [0, -1.85]];
+    const outline = new THREE.Shape();
+    outline.moveTo(half[0][0], half[0][1]);
+    for (const [x, y] of half.slice(1)) outline.lineTo(x, y);
+    for (const [x, y] of half.slice(1, -1).reverse()) outline.lineTo(-x, y);
+    outline.closePath();
+    this.planeGeo = new THREE.ShapeGeometry(outline);
     this.planeGeo.rotateX(Math.PI / 2);
-    this.planeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.planeGeo.scale(1.15, 1, 1.15);
+    this.planeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+
+    // Himmelsrichtungen am Rand und Entfernungen an den Ringen
+    this.decor = new THREE.Group();
+    this.scene.add(this.decor);
+    this.places = new THREE.Group();
+    this.scene.add(this.places);
+    this.placesKey = '';
+    this.buildDecor();
     // Breite Linien (in Pixeln), damit die Spuren auf dem Fernseher sichtbar sind
     this.trailMat = new LineMaterial({
       linewidth: 3, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -124,12 +141,53 @@ export class RadarScene {
     }
 
     this.elCount = document.getElementById('r-count');
+    this.elSub = document.getElementById('r-sub');
     this.elList = document.getElementById('r-list');
     this.hudTimer = 0;
     this.trailTimer = 0;
   }
 
   isRelevant(state) { return state.flights.length > 0; }
+
+  buildDecor() {
+    for (const child of [...this.decor.children]) {
+      child.material.map.dispose();
+      child.material.dispose();
+      this.decor.remove(child);
+    }
+    const R = this.radius;
+    for (const [text, x, z] of [['N', 0, -R], ['O', R, 0], ['S', 0, R], ['W', -R, 0]]) {
+      const label = makeLabel(text, '#3fe0d0');
+      label.center.set(0.07, 0.5);
+      label.scale.set(22, 5.5, 1);
+      label.position.set(x * 1.09, 1.5, z * 1.09);
+      this.decor.add(label);
+    }
+    for (let km = 20; km < R; km += 20) {
+      const label = makeLabel(`${km} km`, 'rgba(63,224,208,.55)');
+      label.scale.set(9, 2.25, 1);
+      label.position.set(km * 0.707 + 0.6, 0.4, km * 0.707);
+      this.decor.add(label);
+    }
+  }
+
+  // Orte aus Home Assistant (Zonen) als kleine Leuchtpunkte mit Namen
+  buildPlaces(zones) {
+    for (const child of [...this.places.children]) {
+      if (child.material.map) child.material.map.dispose();
+      child.material.dispose();
+      child.geometry?.dispose();
+      this.places.remove(child);
+    }
+    for (const zone of zones) {
+      const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.75), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      dot.position.set(zone.x, 0.9, zone.z);
+      const label = makeLabel(zone.name.slice(0, 14), 'rgba(255,209,102,.9)');
+      label.scale.set(10, 2.5, 1);
+      label.position.set(zone.x + 1.2, 1.4, zone.z);
+      this.places.add(dot, label);
+    }
+  }
 
   resize(w, h) {
     this.camera.aspect = w / h;
@@ -193,12 +251,25 @@ export class RadarScene {
   }
 
   update(dt, t, state) {
+    // Radius aus der Einstellung uebernehmen (Bodenscheibe ist fuer 60 km gebaut)
+    if (state.radiusKm && state.radiusKm !== this.radius) {
+      this.ground.scale.setScalar(state.radiusKm / 60);
+      this.radius = state.radiusKm;
+      this.groundUniforms.uR.value = this.radius;
+      this.buildDecor();
+    }
+    const placesKey = JSON.stringify(state.zones || []);
+    if (placesKey !== this.placesKey) {
+      this.placesKey = placesKey;
+      this.buildPlaces(state.zones || []);
+    }
     this.groundUniforms.uTime.value = t;
     this.dust.rotation.y = t * 0.004;
 
     // Kamera kreist langsam um den Luftraum
     const ca = t * 0.05;
-    this.camera.position.set(Math.sin(ca) * 104, 52 + Math.sin(t * 0.11) * 6, Math.cos(ca) * 104);
+    const reach = this.radius / 60;
+    this.camera.position.set(Math.sin(ca) * 104 * reach, (52 + Math.sin(t * 0.11) * 6) * reach, Math.cos(ca) * 104 * reach);
     this.camera.lookAt(0, 7, 0);
 
     this.trailTimer -= dt;
@@ -232,6 +303,7 @@ export class RadarScene {
       this.hudTimer = 1;
       const inRange = state.flights.filter((f) => Math.hypot(f.x, f.z) <= this.radius);
       this.elCount.textContent = inRange.length;
+      this.elSub.textContent = `Flugzeuge im Umkreis von ${this.radius} km`;
       this.elList.innerHTML = inRange
         .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
         .slice(0, 7)

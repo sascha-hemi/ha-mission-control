@@ -3,19 +3,90 @@
     "step": {
       "user": {
         "title": "Mission Control",
-        "description": "Choose what the dashboard shows. Every field is optional; a scene without data stays empty.",
-        "data": {
-          "weather": "Weather",
-          "flights": "Flight sensor (FlightRadar24 \"current in area\")",
-          "radius_km": "Radar radius",
-          "waste": "Waste collection sensor",
-          "calendar": "Calendar",
-          "printers": "3D printers",
-          "music_players": "Music players (empty = any player that is playing)",
-          "camera_1_trigger": "Camera pop-up 1: trigger",
-          "camera_1": "Camera pop-up 1: camera",
-          "camera_2_trigger": "Camera pop-up 2: trigger",
-          "camera_2": "Camera pop-up 2: camera"
+        "description": "Choose what the dashboard shows. Every field is optional; a scene without data is left out.",
+        "sections": {
+          "weather": {
+            "name": "Weather",
+            "data": {
+              "weather": "Weather"
+            }
+          },
+          "agenda": {
+            "name": "Calendar and waste collection",
+            "data": {
+              "calendars": "Calendars",
+              "waste_sensors": "Waste collection sensors (Waste Collection Schedule)"
+            }
+          },
+          "house": {
+            "name": "House status",
+            "data": {
+              "persons": "People",
+              "info_entities": "Additional tiles (any entity, e.g. washing machine running)"
+            }
+          },
+          "energy": {
+            "name": "Energy flow",
+            "data": {
+              "grid_power": "Grid import power",
+              "feed_in_power": "Grid feed-in power",
+              "solar_power": "Solar power",
+              "consumers": "Consumers (power sensors)"
+            }
+          },
+          "flights": {
+            "name": "Flight radar",
+            "data": {
+              "flights": "Flight sensor (FlightRadar24 \"current in area\")",
+              "radius_km": "Radar radius"
+            }
+          },
+          "printers": {
+            "name": "3D printers",
+            "data": {
+              "printers": "Printers (Bambuddy or Bambu Lab devices)"
+            }
+          },
+          "music": {
+            "name": "Music",
+            "data": {
+              "music_players": "Players (empty = any player that is playing)"
+            }
+          },
+          "vacuum": {
+            "name": "Robot vacuum",
+            "data": {
+              "vacuum": "Vacuum",
+              "vacuum_map": "Map (camera or image with the rendered map)"
+            }
+          },
+          "popups": {
+            "name": "Pop-ups",
+            "data": {
+              "camera_1_trigger": "Camera pop-up 1: trigger",
+              "camera_1": "Camera pop-up 1: camera",
+              "camera_2_trigger": "Camera pop-up 2: trigger",
+              "camera_2": "Camera pop-up 2: camera",
+              "message_triggers": "Message when one of these turns on or fires"
+            }
+          },
+          "behavior": {
+            "name": "Schedule and presence",
+            "data": {
+              "presence_blank": "Blank the screen when none of the people is home",
+              "night_mode": "At night",
+              "night_start": "Night from",
+              "night_end": "Night until",
+              "morning_start": "Show the agenda from",
+              "morning_end": "Show the agenda until"
+            }
+          },
+          "displays": {
+            "name": "Additional displays",
+            "data": {
+              "displays": "Names, comma separated (each gets its own scene, duration and switches)"
+            }
+          }
         }
       }
     },
@@ -27,20 +98,100 @@
     "step": {
       "init": {
         "title": "Mission Control",
-        "description": "Choose what the dashboard shows. Every field is optional; a scene without data stays empty.",
-        "data": {
-          "weather": "Weather",
-          "flights": "Flight sensor (FlightRadar24 \"current in area\")",
-          "radius_km": "Radar radius",
-          "waste": "Waste collection sensor",
-          "calendar": "Calendar",
-          "printers": "3D printers",
-          "music_players": "Music players (empty = any player that is playing)",
-          "camera_1_trigger": "Camera pop-up 1: trigger",
-          "camera_1": "Camera pop-up 1: camera",
-          "camera_2_trigger": "Camera pop-up 2: trigger",
-          "camera_2": "Camera pop-up 2: camera"
+        "description": "Choose what the dashboard shows. Every field is optional; a scene without data is left out.",
+        "sections": {
+          "weather": {
+            "name": "Weather",
+            "data": {
+              "weather": "Weather"
+            }
+          },
+          "agenda": {
+            "name": "Calendar and waste collection",
+            "data": {
+              "calendars": "Calendars",
+              "waste_sensors": "Waste collection sensors (Waste Collection Schedule)"
+            }
+          },
+          "house": {
+            "name": "House status",
+            "data": {
+              "persons": "People",
+              "info_entities": "Additional tiles (any entity, e.g. washing machine running)"
+            }
+          },
+          "energy": {
+            "name": "Energy flow",
+            "data": {
+              "grid_power": "Grid import power",
+              "feed_in_power": "Grid feed-in power",
+              "solar_power": "Solar power",
+              "consumers": "Consumers (power sensors)"
+            }
+          },
+          "flights": {
+            "name": "Flight radar",
+            "data": {
+              "flights": "Flight sensor (FlightRadar24 \"current in area\")",
+              "radius_km": "Radar radius"
+            }
+          },
+          "printers": {
+            "name": "3D printers",
+            "data": {
+              "printers": "Printers (Bambuddy or Bambu Lab devices)"
+            }
+          },
+          "music": {
+            "name": "Music",
+            "data": {
+              "music_players": "Players (empty = any player that is playing)"
+            }
+          },
+          "vacuum": {
+            "name": "Robot vacuum",
+            "data": {
+              "vacuum": "Vacuum",
+              "vacuum_map": "Map (camera or image with the rendered map)"
+            }
+          },
+          "popups": {
+            "name": "Pop-ups",
+            "data": {
+              "camera_1_trigger": "Camera pop-up 1: trigger",
+              "camera_1": "Camera pop-up 1: camera",
+              "camera_2_trigger": "Camera pop-up 2: trigger",
+              "camera_2": "Camera pop-up 2: camera",
+              "message_triggers": "Message when one of these turns on or fires"
+            }
+          },
+          "behavior": {
+            "name": "Schedule and presence",
+            "data": {
+              "presence_blank": "Blank the screen when none of the people is home",
+              "night_mode": "At night",
+              "night_start": "Night from",
+              "night_end": "Night until",
+              "morning_start": "Show the agenda from",
+              "morning_end": "Show the agenda until"
+            }
+          },
+          "displays": {
+            "name": "Additional displays",
+            "data": {
+              "displays": "Names, comma separated (each gets its own scene, duration and switches)"
+            }
+          }
         }
+      }
+    }
+  },
+  "selector": {
+    "night_mode": {
+      "options": {
+        "none": "Change nothing",
+        "clock": "Only a dimmed clock",
+        "dark": "Blank screen"
       }
     }
   },
@@ -51,9 +202,15 @@
         "state": {
           "auto": "Automatic",
           "sky": "Sky",
+          "forecast": "Weather forecast",
+          "agenda": "Calendar and waste",
+          "house": "House status",
+          "energy": "Energy flow",
           "radar": "Flight radar",
           "print": "3D print",
-          "music": "Music"
+          "music": "Music",
+          "vacuum": "Robot vacuum",
+          "clock": "Clock"
         }
       }
     },
@@ -91,6 +248,10 @@
         "seconds": {
           "name": "Duration",
           "description": "How long the pop-up stays."
+        },
+        "display": {
+          "name": "Display",
+          "description": "Name of an additional display. Empty = every display."
         }
       }
     },
@@ -109,12 +270,22 @@
         "seconds": {
           "name": "Duration",
           "description": "How long the message stays."
+        },
+        "display": {
+          "name": "Display",
+          "description": "Name of an additional display. Empty = every display."
         }
       }
     },
     "next_scene": {
       "name": "Next scene",
-      "description": "Jumps to the next scene."
+      "description": "Jumps to the next scene.",
+      "fields": {
+        "display": {
+          "name": "Display",
+          "description": "Name of an additional display. Empty = every display."
+        }
+      }
     }
   }
 }

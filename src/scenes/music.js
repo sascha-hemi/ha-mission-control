@@ -42,11 +42,41 @@ export class MusicScene {
     this.cover = null;
     this.hudTimer = 0;
     this.dummy = new THREE.Object3D();
-    this.el = Object.fromEntries(['cover', 'player', 'title', 'artist', 'album']
+    this.el = Object.fromEntries(['cover', 'player', 'title', 'artist', 'album', 'progress', 'bar', 'pos', 'dur']
       .map((k) => [k, document.getElementById('m-' + k)]));
+    this.accent = new THREE.Color(0xffffff);
+    this.accentTarget = new THREE.Color(0xffffff);
   }
 
   isRelevant(state) { return !!state.music?.playing; }
+
+  // Kraeftigste Farbe des Covers bestimmen. Geht nur, wenn der Browser die Bildpunkte
+  // lesen darf (gleiche Adresse wie die Seite); sonst bleibt der Kranz weiss.
+  pickAccent(url) {
+    this.accentTarget.set(0xffffff);
+    if (!url) return;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 24;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(image, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        let r = 0, g = 0, b = 0, weight = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
+          const w = ((max - min) / 255) ** 2 * (max / 255) + 0.001; // satte, helle Punkte zaehlen mehr
+          r += data[i] * w; g += data[i + 1] * w; b += data[i + 2] * w; weight += w;
+        }
+        const color = new THREE.Color(r / weight / 255, g / weight / 255, b / weight / 255);
+        const hsl = color.getHSL({});
+        this.accentTarget.setHSL(hsl.h, Math.min(1, hsl.s * 1.3 + 0.15), Math.max(0.62, hsl.l));
+      } catch { /* Bildpunkte nicht lesbar: weiss lassen */ }
+    };
+    image.src = url;
+  }
 
   enter() { this.bg.classList.add('active'); }
   leave() { this.bg.classList.remove('active'); }
@@ -82,6 +112,16 @@ export class MusicScene {
       this.bars.setMatrixAt(i, this.dummy.matrix);
     }
     this.bars.instanceMatrix.needsUpdate = true;
+    this.accent.lerp(this.accentTarget, 1 - Math.exp(-dt * 2));
+    this.bars.material.color.copy(this.accent);
+    this.dots.material.color.copy(this.accent);
+
+    // Fortschritt laeuft zwischen zwei Meldungen des Players mit der Uhr weiter
+    if (music.playing && music.duration > 0) {
+      const position = Math.min(music.duration, music.position + (Date.now() - music.positionAt) / 1000);
+      this.el.bar.style.width = `${(position / music.duration) * 100}%`;
+      this.position = position;
+    }
 
     for (let i = 0; i < DOTS; i++) {
       const d = this.dotSeed[i];
@@ -106,9 +146,18 @@ export class MusicScene {
         el.artist.textContent = '';
         el.album.textContent = '';
       }
+      const timed = music.playing && music.duration > 0;
+      this.el.progress.hidden = !timed;
+      if (timed) {
+        const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+        this.el.pos.textContent = clock(this.position || 0);
+        this.el.dur.textContent = clock(music.duration);
+      }
+      this.hud.style.setProperty('--accent', `#${this.accent.getHexString()}`);
       const cover = music.imageUrl || null;
       if (cover !== this.cover) {
         this.cover = cover;
+        this.pickAccent(cover);
         if (cover) el.cover.src = cover; else el.cover.removeAttribute('src');
         this.bg.style.backgroundImage = cover ? `url("${cover}")` : 'none';
       }

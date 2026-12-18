@@ -9,13 +9,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import SCENES
-from .entity import MissionControlEntity
+from .entity import Display, MissionControlEntity, displays
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities([SceneSelect(entry)])
+    async_add_entities(SceneSelect(entry, display) for display in displays(entry))
 
 
 class SceneSelect(MissionControlEntity, SelectEntity, RestoreEntity):
@@ -25,8 +25,8 @@ class SceneSelect(MissionControlEntity, SelectEntity, RestoreEntity):
     _attr_options = SCENES
     _attr_current_option = SCENES[0]
 
-    def __init__(self, entry: ConfigEntry) -> None:
-        super().__init__(entry, "scene")
+    def __init__(self, entry: ConfigEntry, display: Display) -> None:
+        super().__init__(entry, display, "scene")
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
