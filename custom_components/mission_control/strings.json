@@ -287,5 +287,21 @@
         }
       }
     }
+  },
+  "issues": {
+    "pair_display": {
+      "title": "A display asks for access",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Grant access to this display?",
+            "description": "A Mission Control display (name: {display}) shows the code **{code}**.\n\nOnly continue if exactly this code is on the display you want to connect. Home Assistant then creates an access token for it; nobody has to type anything. You can revoke the access later by deleting the token of the user “Mission Control Display”."
+          }
+        },
+        "abort": {
+          "expired": "This code is no longer valid. The display shows a new one."
+        }
+      }
+    }
   }
 }

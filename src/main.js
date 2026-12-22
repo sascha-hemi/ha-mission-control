@@ -22,6 +22,10 @@ import { EventOverlay } from './overlay.js';
 //   ?dpr=1           Pixelverhaeltnis begrenzen
 //   ?mock=1          Testdaten erzwingen
 //   ?local=1         Entwicklung: Zuordnung aus config.local.js statt aus der Integration
+//   ?login=1         ueber die Anmeldeseite von Home Assistant anmelden statt per Freischaltung
+//   #token=...       ein langlebiges Zugangstoken von Hand mitgeben (hinter dem #, damit der
+//                    Browser es nicht an den Server schickt). Normalerweise nicht noetig: ein
+//                    neues Display zeigt einen Code, den man in Home Assistant bestaetigt.
 // Tasten: 1-9 und 0 Szene waehlen, Leertaste naechste Szene, C/V Kamera, M Meldung, F Bildrate
 const params = new URLSearchParams(location.search);
 const rotateOverride = Number(params.get('rotate')) || 0;
@@ -35,11 +39,86 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, Number(params.get('dpr'
 //   - aus Home Assistant ausgeliefert (Integration): gleiche Adresse, Anmeldung ueber Home Assistant
 //   - lokale Entwicklung: Adresse und Token aus .env.local
 //   - sonst, oder mit ?mock=1: Testdaten
+// Langlebiges Zugangstoken fuer das Display. Es kommt aus der Freischaltung (siehe pair)
+// oder einmal ueber die Adresse (...index.html#token=XYZ) und wird im Browser gemerkt.
+const TOKEN_KEY = 'mission_control_token';
+function displayToken() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const given = hash.get('token');
+  if (given) {
+    try { localStorage.setItem(TOKEN_KEY, given); } catch { /* ohne Speicher gilt es nur fuer diesen Start */ }
+    history.replaceState(null, '', location.pathname + location.search);
+    return given;
+  }
+  try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; }
+}
+
+function showNotice(message, detail, code = '') {
+  const notice = document.getElementById('notice');
+  notice.querySelector('.msg').textContent = message;
+  notice.querySelector('.code').textContent = code;
+  notice.querySelector('.sub').textContent = detail;
+  notice.hidden = false;
+}
+
+// Freischaltung: Das Display hat noch keinen Zugang. Es laesst sich von der Integration einen
+// Code geben, zeigt ihn an und wartet, bis ihn jemand in Home Assistant bestaetigt. Dann
+// bekommt es sein Token. Gibt null zurueck, wenn die Integration das nicht anbietet.
+async function pair(base, display) {
+  const post = (path, body) => fetch(base + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (;;) {
+    const started = await post('/api/mission_control/pair/start', { display });
+    if (started.status === 404 || started.status === 405) return null;
+    if (!started.ok) {
+      showNotice('Freischaltung gerade nicht möglich', 'Neuer Versuch in einer Minute …');
+      await wait(60000);
+      continue;
+    }
+    const { id, code } = await started.json();
+    showNotice('Dieses Display in Home Assistant freigeben',
+      'Einstellungen → Reparaturen → „Ein Display möchte sich verbinden“ und dort diesen Code bestätigen.',
+      `${code.slice(0, 3)} ${code.slice(3)}`);
+    for (;;) {
+      await wait(3000);
+      let answer;
+      try {
+        answer = await post('/api/mission_control/pair/poll', { id });
+      } catch {
+        continue; // Home Assistant kurz nicht erreichbar: weiter warten
+      }
+      if (answer.status === 404) break; // Code abgelaufen: neuen holen
+      const result = answer.ok ? await answer.json() : {};
+      if (result.status === 'approved') {
+        try { localStorage.setItem(TOKEN_KEY, result.token); } catch { /* gilt dann nur fuer diesen Start */ }
+        document.getElementById('notice').hidden = true;
+        return result.token;
+      }
+    }
+  }
+}
+
 async function createData() {
   if (params.get('mock') === '1') return createMockData();
   const served = import.meta.env.PROD;
-  const url = import.meta.env.VITE_HA_URL || (served ? location.origin : ''), token = import.meta.env.VITE_HA_TOKEN;
-  if (!url || (!token && !served)) return createMockData();
+  let fromDisplay = displayToken();
+  const url = import.meta.env.VITE_HA_URL || (served ? location.origin : '');
+  if (!url || (!import.meta.env.VITE_HA_TOKEN && !served)) return createMockData();
+  try {
+    // Ohne Token und ohne fruehere Anmeldung im Browser: Freischaltung ueber die Integration.
+    if (served && !fromDisplay && params.get('login') !== '1' && !params.has('auth_callback')
+      && !localStorage.getItem('mission_control_tokens')) {
+      fromDisplay = (await pair(url, params.get('display') || '')) || '';
+    }
+  } catch (err) {
+    console.error('Freischaltung nicht erreichbar', err);
+    showNotice('Keine Verbindung zu Home Assistant', 'Neuer Versuch in wenigen Sekunden …');
+    setTimeout(() => location.reload(), 10000);
+    return new Promise(() => {});
+  }
+  const token = import.meta.env.VITE_HA_TOKEN || fromDisplay;
   try {
     return await createHaData({ url, token, display: params.get('display') || '', forceLocal: params.get('local') === '1' });
   } catch (err) {
@@ -49,10 +128,17 @@ async function createData() {
       location.reload();
     }
     console.error('Home Assistant nicht erreichbar', err);
+    if (err === 2 && fromDisplay) {
+      // Home Assistant lehnt das Token ab (in Home Assistant geloescht oder abgelaufen):
+      // verwerfen und neu starten, dann bittet das Display erneut um Freischaltung.
+      try { localStorage.removeItem(TOKEN_KEY); } catch { /* nichts gemerkt */ }
+      location.reload();
+      return new Promise(() => {});
+    }
     if (served) {
       // Auf dem Display nie auf Testdaten ausweichen: Home Assistant startet vielleicht
       // gerade neu. Hinweis zeigen und es in zehn Sekunden erneut versuchen.
-      document.getElementById('notice').hidden = false;
+      showNotice('Keine Verbindung zu Home Assistant', 'Neuer Versuch in wenigen Sekunden …');
       setTimeout(() => location.reload(), 10000);
       return new Promise(() => {});
     }

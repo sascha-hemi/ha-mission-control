@@ -287,5 +287,21 @@
         }
       }
     }
+  },
+  "issues": {
+    "pair_display": {
+      "title": "Ein Display möchte sich verbinden",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Dieses Display freigeben?",
+            "description": "Ein Mission-Control-Display (Name: {display}) zeigt den Code **{code}**.\n\nFahre nur fort, wenn genau dieser Code auf dem Display steht, das du verbinden willst. Home Assistant erzeugt dann ein Zugangstoken für das Display; niemand muss etwas eintippen. Den Zugang kannst du später entziehen, indem du das Token des Benutzers „Mission Control Display“ löschst."
+          }
+        },
+        "abort": {
+          "expired": "Dieser Code gilt nicht mehr. Das Display zeigt einen neuen."
+        }
+      }
+    }
   }
 }

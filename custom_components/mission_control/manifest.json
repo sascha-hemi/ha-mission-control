@@ -1,14 +1,21 @@
 {
   "domain": "mission_control",
   "name": "Mission Control",
-  "codeowners": ["@sascha-hemi"],
+  "codeowners": [
+    "@sascha-hemi"
+  ],
   "config_flow": true,
-  "dependencies": ["http", "websocket_api"],
+  "dependencies": [
+    "http",
+    "persistent_notification",
+    "repairs",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/sascha-hemi/ha-mission-control",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/sascha-hemi/ha-mission-control/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

@@ -31,11 +31,19 @@ Im automatischen Wechsel erscheinen nur Szenen, die gerade etwas zu zeigen haben
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → „Mission Control“.
    Im Dialog wählst du Wetter, Flugsensor, Drucker, Kameras und so weiter. Alle Felder
    sind freiwillig und lassen sich später über „Konfigurieren“ ändern.
-4. Auf dem Display `http://<dein-home-assistant>:8123/mission_control/index.html` öffnen
-   und einmal anmelden. Der Browser merkt sich die Anmeldung.
+4. Auf dem Display `http://<dein-home-assistant>:8123/mission_control/index.html` öffnen.
+   Es zeigt einen sechsstelligen Code.
+5. In Home Assistant unter Einstellungen → Reparaturen „Ein Display möchte sich verbinden“
+   öffnen, den Code vergleichen und bestätigen. Das Display startet von selbst.
 
-Für ein Display ohne Tastatur bietet sich ein eigener Benutzer zusammen mit dem
-Anmeldeanbieter `trusted_networks` an; dann entfällt das Anmelden.
+Niemand muss ein Passwort oder Token eintippen: Die Integration legt den Benutzer
+„Mission Control Display“ (ohne Adminrechte) an und erzeugt für jedes Display ein eigenes
+Zugangstoken. Löschst du ein Token oder den Benutzer in Home Assistant, verliert das Display
+den Zugang und zeigt wieder einen Code. Mit `?login=1` an der Adresse meldest du dich
+stattdessen über die normale Anmeldeseite an.
+
+Für ein Toradex Apalis iMX8 mit Torizon OS liegt eine fertige Startdatei unter
+`kiosk/docker-compose.yml`.
 
 ## Steuerung
 

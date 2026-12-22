@@ -1,0 +1,58 @@
+# Mission Control als Kiosk auf einem Toradex Apalis iMX8 mit Torizon OS 7.
+#
+# Start auf dem Board:   docker compose up -d
+# Beide Container starten danach bei jedem Hochfahren von selbst.
+#
+# Vorher die Adresse unten bei "command" an dein Home Assistant anpassen.
+# Zusaetze an der Adresse:
+#   ?dpr=1     ein Bildpunkt pro Displaypunkt (schont die GPU)
+#   &bloom=0   Leuchteffekt aus, falls die Bildrate zu niedrig ist
+#   &display=Name   wenn dieses Display in Home Assistant einen eigenen Namen hat
+#
+# Die Werte (Abbilder, Geraeteregeln, Laufwerke) stammen aus der Toradex-Anleitung
+# "Web Browser / Kiosk Mode with Torizon OS" und "Working with Weston on Torizon OS".
+
+services:
+  # Weston stellt die Anzeige bereit; ohne ihn startet keine grafische Anwendung.
+  weston:
+    image: torizon/weston-imx8:4
+    container_name: weston
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - CAP_SYS_TTY_CONFIG
+    command: --developer
+    volumes:
+      - /dev:/dev
+      - /tmp:/tmp
+      - /run/udev/:/run/udev/
+    device_cgroup_rules:
+      - "c 4:* rmw"
+      - "c 253:* rmw"
+      - "c 13:* rmw"
+      - "c 226:* rmw"
+      - "c 10:223 rmw"
+      - "c 199:0 rmw"
+
+  # Chromium im Vollbild ohne Bedienelemente, zeigt genau eine Adresse.
+  chromium:
+    image: torizon/chromium-imx8:4
+    container_name: chromium
+    restart: unless-stopped
+    depends_on:
+      - weston
+    security_opt:
+      - seccomp=unconfined
+    shm_size: 256mb
+    volumes:
+      - /dev:/dev
+      - /tmp:/tmp
+      - /var/run/dbus:/var/run/dbus
+    device_cgroup_rules:
+      - "c 81:* rmw"
+      - "c 199:* rmw"
+      - "c 226:* rmw"
+      - "c 234:* rmw"
+      - "c 235:* rmw"
+      - "c 253:* rmw"
+    command: "http://HOME-ASSISTANT:8123/mission_control/index.html?dpr=1"

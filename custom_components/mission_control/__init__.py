@@ -11,7 +11,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import (
     config_validation as cv,
@@ -56,6 +56,7 @@ from .const import (
     URL_BASE,
 )
 from .entity import Display, displays, find_display
+from .pairing import PairPollView, PairStartView, async_cancel_all
 from .toolpath import ToolpathView
 
 PLATFORMS = [Platform.SELECT, Platform.NUMBER, Platform.SWITCH]
@@ -109,6 +110,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             [StaticPathConfig(URL_BASE, str(FRONTEND_DIR), cache_headers=False)]
         )
     hass.http.register_view(ToolpathView())
+    hass.http.register_view(PairStartView())
+    hass.http.register_view(PairPollView())
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: async_cancel_all(hass))
     hass.data.setdefault(DOMAIN, {})[_BUILD] = await hass.async_add_executor_job(_read_build)
 
     websocket_api.async_register_command(hass, ws_config)
@@ -165,7 +169,8 @@ async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Remove the control entities."""
+    """Remove the control entities and forget displays that wait for confirmation."""
+    async_cancel_all(hass)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

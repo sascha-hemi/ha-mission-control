@@ -155,7 +155,9 @@
 
   #notice { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #000; }
   #notice .msg { font-size: 5vh; font-weight: 200; margin-top: 2vh; }
-  #notice .sub { font-size: 2.4vh; color: var(--dim); margin-top: 1.2vh; }
+  #notice .code { font-size: 22vh; font-weight: 200; letter-spacing: .06em; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+  #notice .code:empty { display: none; }
+  #notice .sub { max-width: 70vw; margin-left: auto; margin-right: auto; font-size: 2.4vh; color: var(--dim); margin-top: 1.2vh; }
 
   #fps { position: fixed; left: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,.4); }
   #mode { position: fixed; right: 8px; bottom: 6px; font: 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,.4); }
@@ -256,7 +258,7 @@
   <div id="ev-text" hidden></div>
   <div class="evbar"><div class="t" id="ev-title"></div><div class="u" id="ev-sub"></div></div>
 </div></div>
-<div id="notice" hidden><div class="h">Mission Control</div><div class="msg">Keine Verbindung zu Home Assistant</div><div class="sub">Neuer Versuch in wenigen Sekunden …</div></div>
+<div id="notice" hidden><div class="h">Mission Control</div><div class="msg">Keine Verbindung zu Home Assistant</div><div class="code"></div><div class="sub">Neuer Versuch in wenigen Sekunden …</div></div>
 <div id="fps"></div>
 <div id="mode"></div>
 

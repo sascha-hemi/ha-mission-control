@@ -146,7 +146,7 @@ async def test_ws_config(hass: HomeAssistant, hass_ws_client) -> None:
     config = response["result"]
 
     assert config["display"] == ""
-    assert config["build"].startswith("0.2.")  # version and page build, for outdated open pages
+    assert "+index-" in config["build"]  # version and page build, for outdated open pages
     assert config["radius_km"] == 60
     assert config["entities"] == {"sun": "sun.sun", "weather": "weather.home", "flights": None}
     assert config["waste_sensors"] == ["sensor.waste"]
@@ -354,3 +354,101 @@ async def test_toolpath_view(hass: HomeAssistant, hass_client, aioclient_mock) -
     # A device that is not a Bambuddy printer.
     response = await client.get("/api/mission_control/toolpath/unknown")
     assert response.status == 404
+
+
+async def test_pair_a_display(hass: HomeAssistant, hass_client_no_auth, hass_ws_client) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.mission_control.pairing import USER_NAME, async_approve
+    from custom_components.mission_control.repairs import async_create_fix_flow
+
+    await _setup(hass, {})
+    client = await hass_client_no_auth()
+
+    # A display without access asks for a pairing and gets a code to show.
+    response = await client.post("/api/mission_control/pair/start", json={"display": "Küche"})
+    assert response.status == 200
+    started = await response.json()
+    code = started["code"]
+    assert len(code) == 6 and code.isdigit()
+
+    # Home Assistant announces it as a repair that an administrator can confirm.
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"pair_{code}")
+    assert issue is not None and issue.is_fixable
+    assert issue.translation_placeholders == {"code": f"{code[:3]} {code[3:]}", "display": "Küche"}
+
+    # Nothing is handed out before that, and not to someone guessing the secret.
+    response = await client.post("/api/mission_control/pair/poll", json={"id": started["id"]})
+    assert await response.json() == {"status": "pending"}
+    response = await client.post("/api/mission_control/pair/poll", json={"id": "guess"})
+    assert response.status == 404
+    response = await client.post("/api/mission_control/pair/poll", json={})
+    assert response.status == 404
+
+    # The administrator confirms in the repair flow.
+    flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
+    flow.hass = hass
+    form = await flow.async_step_init()
+    assert form["step_id"] == "confirm"
+    assert form["description_placeholders"] == {"code": f"{code[:3]} {code[3:]}", "display": "Küche"}
+    done = await flow.async_step_confirm({})
+    assert done["type"] == "create_entry"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"pair_{code}") is None
+
+    # The display picks its token up, exactly once.
+    response = await client.post("/api/mission_control/pair/poll", json={"id": started["id"]})
+    picked = await response.json()
+    assert picked["status"] == "approved"
+    response = await client.post("/api/mission_control/pair/poll", json={"id": started["id"]})
+    assert response.status == 404
+
+    # The token belongs to a dedicated user without admin rights and works for the dashboard.
+    refresh_token = hass.auth.async_validate_access_token(picked["token"])
+    assert refresh_token is not None
+    assert refresh_token.user.name == USER_NAME
+    assert not refresh_token.user.is_admin and not refresh_token.user.system_generated
+    ws = await hass_ws_client(hass, picked["token"])
+    await ws.send_json_auto_id({"type": "mission_control/config"})
+    assert (await ws.receive_json())["success"]
+    await ws.send_json_auto_id({"type": "mission_control/subscribe"})
+    assert (await ws.receive_json())["success"]
+
+    # A second display reuses the same user.
+    response = await client.post("/api/mission_control/pair/start", json={})
+    second = await response.json()
+    await async_approve(hass, second["code"])
+    users = [u for u in await hass.auth.async_get_users() if u.name == USER_NAME]
+    assert len(users) == 1 and len(users[0].refresh_tokens) == 2
+
+
+async def test_pairing_limits(hass: HomeAssistant, hass_client_no_auth, freezer) -> None:
+    from datetime import timedelta
+
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.mission_control.pairing import PairingError, async_approve
+
+    # Without the integration set up there is nothing to pair with.
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    client = await hass_client_no_auth()
+    assert (await client.post("/api/mission_control/pair/start", json={})).status == 404
+
+    await _setup(hass, {})
+    codes = []
+    for _ in range(5):
+        response = await client.post("/api/mission_control/pair/start", json={})
+        codes.append((await response.json())["code"])
+    # Someone in the network cannot flood Home Assistant with requests.
+    assert (await client.post("/api/mission_control/pair/start", json={})).status == 429
+
+    # Unconfirmed codes expire.
+    freezer.tick(timedelta(minutes=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"pair_{codes[0]}") is None
+    with pytest.raises(PairingError):
+        await async_approve(hass, codes[0])
+    assert (await client.post("/api/mission_control/pair/start", json={})).status == 200
