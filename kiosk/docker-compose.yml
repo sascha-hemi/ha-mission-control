@@ -38,6 +38,11 @@ services:
   chromium:
     image: torizon/chromium-imx8:4
     container_name: chromium
+    hostname: mission-control
+    # Vor dem Start die Sperre des Browserprofils entfernen. Sie bleibt liegen, wenn das Board
+    # ausgeschaltet oder der Container neu angelegt wird, und der Browser zeigt dann statt
+    # der Seite die Frage, ob er das Profil entsperren soll.
+    entrypoint: ["/bin/sh", "-c", "rm -f /home/torizon/.config/chromium/Singleton*; exec /usr/bin/start-browser \"$$@\"", "start-browser"]
     restart: unless-stopped
     depends_on:
       - weston
@@ -48,6 +53,9 @@ services:
       - /dev:/dev
       - /tmp:/tmp
       - /var/run/dbus:/var/run/dbus
+      # Profil des Browsers. Darin merkt er sich die Freischaltung dieses Displays,
+      # auch wenn der Container neu angelegt wird.
+      - chromium-home:/home/torizon
     device_cgroup_rules:
       - "c 81:* rmw"
       - "c 199:* rmw"
@@ -56,3 +64,6 @@ services:
       - "c 235:* rmw"
       - "c 253:* rmw"
     command: "http://HOME-ASSISTANT:8123/mission_control/index.html?dpr=1"
+
+volumes:
+  chromium-home:

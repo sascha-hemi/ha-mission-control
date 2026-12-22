@@ -71,20 +71,9 @@
             }
           },
           "behavior": {
-            "name": "Schedule and presence",
+            "name": "Presence",
             "data": {
-              "presence_blank": "Blank the screen when none of the people is home",
-              "night_mode": "At night",
-              "night_start": "Night from",
-              "night_end": "Night until",
-              "morning_start": "Show the agenda from",
-              "morning_end": "Show the agenda until"
-            }
-          },
-          "displays": {
-            "name": "Additional displays",
-            "data": {
-              "displays": "Names, comma separated (each gets its own scene, duration and switches)"
+              "presence_blank": "Blank the screen when none of the people is home"
             }
           }
         }
@@ -166,32 +155,12 @@
             }
           },
           "behavior": {
-            "name": "Schedule and presence",
+            "name": "Presence",
             "data": {
-              "presence_blank": "Blank the screen when none of the people is home",
-              "night_mode": "At night",
-              "night_start": "Night from",
-              "night_end": "Night until",
-              "morning_start": "Show the agenda from",
-              "morning_end": "Show the agenda until"
-            }
-          },
-          "displays": {
-            "name": "Additional displays",
-            "data": {
-              "displays": "Names, comma separated (each gets its own scene, duration and switches)"
+              "presence_blank": "Blank the screen when none of the people is home"
             }
           }
         }
-      }
-    }
-  },
-  "selector": {
-    "night_mode": {
-      "options": {
-        "none": "Change nothing",
-        "clock": "Only a dimmed clock",
-        "dark": "Blank screen"
       }
     }
   },
@@ -295,7 +264,13 @@
         "step": {
           "confirm": {
             "title": "Grant access to this display?",
-            "description": "A Mission Control display (name: {display}) shows the code **{code}**.\n\nOnly continue if exactly this code is on the display you want to connect. Home Assistant then creates an access token for it; nobody has to type anything. You can revoke the access later by deleting the token of the user “Mission Control Display”."
+            "description": "A Mission Control display (name: {display}) shows the code **{code}**.\n\nOnly continue if exactly this code is on the display you want to connect. Home Assistant then creates an access token for it; nobody has to type anything. You can revoke the access later by deleting the token of the user “Mission Control Display”.",
+            "data": {
+              "name": "Name for this display (optional)"
+            },
+            "data_description": {
+              "name": "Give it a name to control it separately, e.g. “Kitchen”. It then gets its own scene selection and schedule. Leave empty for the main display."
+            }
           }
         },
         "abort": {

@@ -210,7 +210,29 @@ export function createMockData({ timeScale = 8, dayLength = 120 } = {}) {
       imageUrl: mockCover(), duration: 214, position: 0, positionAt: Date.now() },
     control: { scene: 'auto', rotateSeconds: 25, display: true, cameraPopups: true },
     presence: { enabled: false, anyoneHome: true },
-    schedule: { night_mode: 'none' },
+    rules: [],
+    // Eine Beispielszene, wie sie der Editor speichert.
+    customScenes: [{
+      id: 'demo', name: 'Werkstatt', background: 'violet', rotate: true,
+      elements: [
+        { type: 'text', x: 5, y: 7, w: 40, text: 'WERKSTATT', size: 2, weight: 500, color: '#3fe0d0', align: 'left' },
+        { type: 'value', x: 5, y: 13, w: 40, entity: 'sensor.werkstatt_temperatur', label: 'Temperatur', decimals: 1, unit: true, size: 16, weight: 200, color: '#eef3f8', align: 'left' },
+        { type: 'graph', x: 5, y: 44, w: 42, h: 22, entity: 'sensor.werkstatt_temperatur', hours: 24, fill: true, color: '#ffd166' },
+        { type: 'bar', x: 5, y: 74, w: 42, h: 2.5, entity: 'sensor.werkstatt_luftfeuchte', min: 0, max: 100, shape: 'bar', color: '#7cc4ff' },
+        { type: 'value', x: 5, y: 79, w: 42, entity: 'sensor.werkstatt_luftfeuchte', label: 'Luftfeuchte', decimals: 0, unit: true, size: 5, weight: 300, color: '#eef3f8', align: 'left' },
+        { type: 'bar', x: 56, y: 12, w: 16, h: 28, entity: 'sensor.akku', min: 0, max: 100, shape: 'ring', color: '#7dffa1' },
+        { type: 'clock', x: 76, y: 16, w: 20, mode: 'time', size: 12, weight: 200, color: '#eef3f8', align: 'right' },
+        { type: 'list', x: 56, y: 50, w: 40, entities: ['sensor.werkstatt_temperatur', 'sensor.werkstatt_luftfeuchte', 'sensor.akku', 'binary_sensor.werkstatt_tor'], size: 2.8, color: '#eef3f8' },
+      ],
+    }],
+    entities: {
+      'sensor.werkstatt_temperatur': { entity_id: 'sensor.werkstatt_temperatur', state: '21.4', attributes: { friendly_name: 'Werkstatt Temperatur', unit_of_measurement: '°C' } },
+      'sensor.werkstatt_luftfeuchte': { entity_id: 'sensor.werkstatt_luftfeuchte', state: '48', attributes: { friendly_name: 'Werkstatt Luftfeuchte', unit_of_measurement: '%' } },
+      'sensor.akku': { entity_id: 'sensor.akku', state: '72', attributes: { friendly_name: 'Akku', unit_of_measurement: '%' } },
+      'binary_sensor.werkstatt_tor': { entity_id: 'binary_sensor.werkstatt_tor', state: 'off', attributes: { friendly_name: 'Werkstatt Tor' } },
+    },
+    baseUrl: '',
+    display: '',
   };
   for (let i = 0; i < 8; i++) state.flights.push(spawnFlight(nextId++, true));
 
@@ -275,5 +297,11 @@ export function createMockData({ timeScale = 8, dayLength = 120 } = {}) {
     on: emitter.on,
     trigger: (type, payload) => emitter.emit(type, payload),
     fetchToolpath: async (printerId) => (printerId === 'mock' ? toolpath : null),
+    // Ein erfundener Tagesverlauf fuer Kurven.
+    history: async (entityId, hours) => Array.from({ length: 120 }, (_, i) => ({
+      t: Date.now() - (1 - i / 119) * hours * 3600000,
+      v: 20 + Math.sin(i / 12) * 2.5 + Math.sin(i / 3.1) * 0.5 + (entityId.length % 5),
+    })),
+    reportStatus: () => {},
   };
 }

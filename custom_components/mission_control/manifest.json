@@ -17,5 +17,9 @@
   "issue_tracker": "https://github.com/sascha-hemi/ha-mission-control/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.4.0",
+  "after_dependencies": [
+    "frontend",
+    "panel_custom"
+  ]
 }

@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from aiohttp import web
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
@@ -27,6 +28,7 @@ from .const import (
     CONF_CAMERA_2,
     CONF_CAMERA_2_TRIGGER,
     CONF_CONSUMERS,
+    CONF_DISPLAYS,
     CONF_FEED_IN_POWER,
     CONF_FLIGHTS,
     CONF_GRID_POWER,
@@ -55,7 +57,9 @@ from .const import (
     PRINTER_ROLES,
     URL_BASE,
 )
+from . import editor_api
 from .entity import Display, displays, find_display
+from .store import STORE, MissionStore, get_store
 from .pairing import PairPollView, PairStartView, async_cancel_all
 from .toolpath import ToolpathView
 
@@ -63,6 +67,11 @@ PLATFORMS = [Platform.SELECT, Platform.NUMBER, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 _BUILD = "build"
+_HAS_PANEL = "has_panel"
+PANEL_PATH = "mission-control"
+_LEGACY_KEYS = (
+    CONF_DISPLAYS, CONF_NIGHT_MODE, CONF_NIGHT_START, CONF_NIGHT_END, CONF_MORNING_START, CONF_MORNING_END,
+)
 
 
 def _read_build() -> str:
@@ -103,8 +112,32 @@ def _entry(hass: HomeAssistant) -> ConfigEntry | None:
     return entries[0] if entries else None
 
 
+class PageView(HomeAssistantView):
+    """The dashboard page itself, always fetched fresh.
+
+    The page names its script by content hash. A browser that keeps an old copy
+    of the page would keep loading the old script after an update, so the page
+    must not be cached; the script and other assets may be.
+    """
+
+    url = f"{URL_BASE}/index.html"
+    extra_urls = [URL_BASE, f"{URL_BASE}/"]
+    name = "mission_control:page"
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        page = FRONTEND_DIR / "index.html"
+        if not page.is_file():
+            raise web.HTTPNotFound
+        if request.path != self.url:
+            raise web.HTTPFound(self.url)
+        return web.FileResponse(page, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the dashboard page and register the WebSocket commands and services."""
+    # Registered before the static files so it answers for the page itself.
+    hass.http.register_view(PageView())
     if FRONTEND_DIR.is_dir():
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL_BASE, str(FRONTEND_DIR), cache_headers=False)]
@@ -112,8 +145,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(ToolpathView())
     hass.http.register_view(PairStartView())
     hass.http.register_view(PairPollView())
-    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: async_cancel_all(hass))
+
+    @callback
+    def forget_pairings(_event: Event) -> None:
+        async_cancel_all(hass)
+
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, forget_pairings)
     hass.data.setdefault(DOMAIN, {})[_BUILD] = await hass.async_add_executor_job(_read_build)
+    hass.data[DOMAIN][_HAS_PANEL] = await hass.async_add_executor_job((FRONTEND_DIR / "panel.js").is_file)
+    store = hass.data[DOMAIN][STORE] = MissionStore(hass)
+    await store.async_load()
+    editor_api.async_register(hass)
 
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_subscribe)
@@ -125,7 +167,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         data = {"action": action, **call.data}
         entry = _entry(hass)
         if "display" in data and entry is not None:
-            data["display"] = find_display(entry, data["display"]).slug
+            data["display"] = find_display(hass, entry, data["display"]).slug
         hass.bus.async_fire(EVENT, data)
 
     @callback
@@ -147,11 +189,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Create the control entities of every display."""
+    """Create the control entities of every display and show the editor in the sidebar."""
+    _migrate_legacy(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await _register_panel(hass)
 
     # Remove the device (and with it the entities) of a display that is no longer configured.
-    wanted = {display.device_identifier(entry) for display in displays(entry)}
+    wanted = {display.device_identifier(entry) for display in displays(hass, entry)}
     device_registry = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
         if not device.identifiers & wanted:
@@ -159,6 +203,52 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+@callback
+def _migrate_legacy(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Move displays and the night/morning times of earlier versions into the editor's storage."""
+    settings = {**entry.data, **entry.options}
+    if not any(key in settings for key in _LEGACY_KEYS):
+        return
+    store = get_store(hass)
+    for name in str(settings.get(CONF_DISPLAYS, "")).split(","):
+        if name.strip():
+            store.add_display(name)
+    rules = []
+    every_day = list(range(7))
+    night = settings.get(CONF_NIGHT_MODE)
+    if night in ("clock", "dark") and settings.get(CONF_NIGHT_START) and settings.get(CONF_NIGHT_END):
+        rules.append({"days": every_day, "from": settings[CONF_NIGHT_START][:5], "to": settings[CONF_NIGHT_END][:5], "mode": night, "scenes": []})
+    if settings.get(CONF_MORNING_START) and settings.get(CONF_MORNING_END):
+        rules.append({"days": every_day, "from": settings[CONF_MORNING_START][:5], "to": settings[CONF_MORNING_END][:5], "mode": "scenes", "scenes": ["agenda"]})
+    if rules and not store.schedule(""):
+        store.set_schedule("", rules)
+    hass.config_entries.async_update_entry(
+        entry,
+        data={key: value for key, value in entry.data.items() if key not in _LEGACY_KEYS},
+        options={key: value for key, value in entry.options.items() if key not in _LEGACY_KEYS},
+    )
+
+
+async def _register_panel(hass: HomeAssistant) -> None:
+    """Add the editor to Home Assistant's sidebar (administrators only)."""
+    if "frontend" not in hass.config.components or not hass.data[DOMAIN].get(_HAS_PANEL):
+        return
+    from homeassistant.components import frontend, panel_custom  # only with a user interface
+
+    if PANEL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
+        return
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_PATH,
+        webcomponent_name="mission-control-panel",
+        sidebar_title="Mission Control",
+        sidebar_icon="mdi:monitor-dashboard",
+        # The build is part of the address so browsers fetch the editor anew after an update.
+        module_url=f"{URL_BASE}/panel.js?v={abs(hash(hass.data[DOMAIN][_BUILD]))}",
+        require_admin=True,
+    )
 
 
 async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -169,8 +259,15 @@ async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Remove the control entities and forget displays that wait for confirmation."""
-    async_cancel_all(hass)
+    """Remove the control entities.
+
+    Displays that wait for confirmation are kept: naming a display sets the entry
+    up again, and its token must still be there when the display picks it up.
+    """
+    if "frontend" in hass.config.components:
+        from homeassistant.components import frontend
+
+        frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
@@ -281,13 +378,9 @@ def build_config(hass: HomeAssistant, entry: ConfigEntry, display: Display) -> d
         "camera_events": camera_events,
         "message_triggers": settings.get(CONF_MESSAGE_TRIGGERS, []),
         "presence_blank": settings.get(CONF_PRESENCE_BLANK, False),
-        "schedule": {
-            "night_mode": settings.get(CONF_NIGHT_MODE, "none"),
-            "night_start": settings.get(CONF_NIGHT_START),
-            "night_end": settings.get(CONF_NIGHT_END),
-            "morning_start": settings.get(CONF_MORNING_START),
-            "morning_end": settings.get(CONF_MORNING_END),
-        },
+        # Schedule of this display and the custom scenes, both made in the editor.
+        "rules": get_store(hass).schedule(display.slug),
+        "scenes": [{"id": key, **scene} for key, scene in get_store(hass).scenes.items()],
         "control": {
             "scene": control("select", "scene"),
             "rotate": control("number", "rotate"),
@@ -309,7 +402,7 @@ def ws_config(
     if entry is None:
         connection.send_error(msg["id"], "not_configured", "Mission Control is not set up")
         return
-    display = find_display(entry, msg.get("display"))
+    display = find_display(hass, entry, msg.get("display"))
     connection.send_result(msg["id"], build_config(hass, entry, display))
 
 

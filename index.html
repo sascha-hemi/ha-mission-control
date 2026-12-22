@@ -11,10 +11,10 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none;
     font-family: -apple-system, "Inter", "Helvetica Neue", "Segoe UI", sans-serif; color: var(--text); }
   canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  .hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s;
+  .hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .7s ease-in-out;
     text-shadow: 0 2px 24px rgba(0,0,0,.55); }
   .hud.active { opacity: 1; }
-  #fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .7s ease-in-out; pointer-events: none; will-change: opacity; }
   #fade.on { opacity: 1; }
   .h { font-size: 1.8vh; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); }
   .label { font-size: 1.7vh; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
@@ -38,7 +38,7 @@
   #f-hours { position: absolute; left: 4vw; right: 4vw; top: 62vh; height: 5vh; }
   #f-hours span { position: absolute; transform: translateX(-50%); font-size: 1.9vh; color: var(--dim); font-variant-numeric: tabular-nums; }
   #f-days { position: absolute; left: 4vw; right: 4vw; bottom: 5vh; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1.2vw; }
-  #f-days .day { background: rgba(8,14,22,.42); border: 1px solid var(--line); border-radius: 1.6vh; padding: 1.8vh 1vw; text-align: center; backdrop-filter: blur(10px); }
+  #f-days .day { background: rgba(8,14,22,.58); border: 1px solid var(--line); border-radius: 1.6vh; padding: 1.8vh 1vw; text-align: center; }
   #f-days .wd { font-size: 2vh; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
   #f-days svg { width: 6vh; height: 6vh; margin: 1vh 0 .6vh; }
   #f-days .hi { font-size: 3.4vh; font-weight: 300; }
@@ -72,7 +72,7 @@
   #h-persons .nm { font-size: 2.8vh; margin-top: 1.4vh; }
   #h-persons .pl { font-size: 2vh; color: var(--dim); }
   #h-tiles { position: absolute; left: 4vw; right: 4vw; bottom: 6vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4vw; }
-  #h-tiles .t { background: rgba(8,14,22,.42); border: 1px solid var(--line); border-radius: 1.6vh; padding: 2.2vh 1.4vw; backdrop-filter: blur(10px); }
+  #h-tiles .t { background: rgba(8,14,22,.58); border: 1px solid var(--line); border-radius: 1.6vh; padding: 2.2vh 1.4vw; }
   #h-tiles .t.on { border-color: rgba(63,224,208,.55); box-shadow: inset 0 0 4vh rgba(63,224,208,.12); }
   #h-tiles .v { font-size: 4.6vh; font-weight: 200; margin-top: .6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #h-tiles .d { font-size: 1.9vh; color: var(--dim); margin-top: .4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 2.4vh; }
@@ -250,7 +250,7 @@
   <div class="nc" id="n-box"><div class="time" id="n-time"></div><div class="date" id="n-date"></div></div>
 </div>
 
-<div id="fade"></div>
+<div id="fade" class="on"></div>
 <div id="blank"></div>
 <div id="event"><div class="card">
   <canvas class="media" id="ev-canvas" width="960" height="540"></canvas>

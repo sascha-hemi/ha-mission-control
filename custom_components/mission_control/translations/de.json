@@ -71,20 +71,9 @@
             }
           },
           "behavior": {
-            "name": "Zeitplan und Anwesenheit",
+            "name": "Anwesenheit",
             "data": {
-              "presence_blank": "Schirm dunkel, wenn keine der Personen zu Hause ist",
-              "night_mode": "Nachts",
-              "night_start": "Nacht von",
-              "night_end": "Nacht bis",
-              "morning_start": "Tagesübersicht zeigen von",
-              "morning_end": "Tagesübersicht zeigen bis"
-            }
-          },
-          "displays": {
-            "name": "Weitere Displays",
-            "data": {
-              "displays": "Namen, durch Komma getrennt (jedes bekommt eigene Szene, Wechselzeit und Schalter)"
+              "presence_blank": "Schirm dunkel, wenn keine der Personen zu Hause ist"
             }
           }
         }
@@ -166,32 +155,12 @@
             }
           },
           "behavior": {
-            "name": "Zeitplan und Anwesenheit",
+            "name": "Anwesenheit",
             "data": {
-              "presence_blank": "Schirm dunkel, wenn keine der Personen zu Hause ist",
-              "night_mode": "Nachts",
-              "night_start": "Nacht von",
-              "night_end": "Nacht bis",
-              "morning_start": "Tagesübersicht zeigen von",
-              "morning_end": "Tagesübersicht zeigen bis"
-            }
-          },
-          "displays": {
-            "name": "Weitere Displays",
-            "data": {
-              "displays": "Namen, durch Komma getrennt (jedes bekommt eigene Szene, Wechselzeit und Schalter)"
+              "presence_blank": "Schirm dunkel, wenn keine der Personen zu Hause ist"
             }
           }
         }
-      }
-    }
-  },
-  "selector": {
-    "night_mode": {
-      "options": {
-        "none": "Nichts ändern",
-        "clock": "Nur eine gedimmte Uhr",
-        "dark": "Schirm dunkel"
       }
     }
   },
@@ -295,7 +264,13 @@
         "step": {
           "confirm": {
             "title": "Dieses Display freigeben?",
-            "description": "Ein Mission-Control-Display (Name: {display}) zeigt den Code **{code}**.\n\nFahre nur fort, wenn genau dieser Code auf dem Display steht, das du verbinden willst. Home Assistant erzeugt dann ein Zugangstoken für das Display; niemand muss etwas eintippen. Den Zugang kannst du später entziehen, indem du das Token des Benutzers „Mission Control Display“ löschst."
+            "description": "Ein Mission-Control-Display (Name: {display}) zeigt den Code **{code}**.\n\nFahre nur fort, wenn genau dieser Code auf dem Display steht, das du verbinden willst. Home Assistant erzeugt dann ein Zugangstoken für das Display; niemand muss etwas eintippen. Den Zugang kannst du später entziehen, indem du das Token des Benutzers „Mission Control Display“ löschst.",
+            "data": {
+              "name": "Name für dieses Display (freiwillig)"
+            },
+            "data_description": {
+              "name": "Mit einem Namen, z. B. „Küche“, lässt sich das Display getrennt steuern: Es bekommt eine eigene Szenenwahl und einen eigenen Zeitplan. Leer lassen für das Hauptdisplay."
+            }
           }
         },
         "abort": {

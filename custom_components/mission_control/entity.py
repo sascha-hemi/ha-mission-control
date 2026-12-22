@@ -5,11 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
 
-from .const import CONF_DISPLAYS, DOMAIN
+from .const import DOMAIN
 
 
 @dataclass(frozen=True)
@@ -29,22 +30,20 @@ class Display:
 MAIN_DISPLAY = Display("", "")
 
 
-def displays(entry: ConfigEntry) -> list[Display]:
-    """The main display plus the extra ones named in the settings (comma separated)."""
-    names = {**entry.data, **entry.options}.get(CONF_DISPLAYS, "")
-    found = {MAIN_DISPLAY.slug: MAIN_DISPLAY}
-    for name in (part.strip() for part in names.split(",")):
-        slug = slugify(name)
-        if slug and slug not in found:
-            found[slug] = Display(slug, name)
-    return list(found.values())
+def displays(hass: HomeAssistant, entry: ConfigEntry) -> list[Display]:
+    """The main display plus the named ones (added in the editor or when pairing)."""
+    from .store import get_store  # imported late: store.py has no need for entities
+
+    return [MAIN_DISPLAY] + [
+        Display(slug, display["name"]) for slug, display in get_store(hass).displays.items() if slug
+    ]
 
 
-def find_display(entry: ConfigEntry, wanted: str | None) -> Display:
+def find_display(hass: HomeAssistant, entry: ConfigEntry, wanted: str | None) -> Display:
     """Find a display by its name or slug; anything unknown is the main display."""
     if wanted:
         slug = slugify(wanted)
-        for display in displays(entry):
+        for display in displays(hass, entry):
             if display.slug == slug:
                 return display
     return MAIN_DISPLAY

@@ -19,7 +19,7 @@ async def async_setup_entry(
 ) -> None:
     async_add_entities(
         ControlSwitch(entry, display, key, icon)
-        for display in displays(entry)
+        for display in displays(hass, entry)
         for key, icon in (("display", "mdi:monitor"), ("camera_popups", "mdi:cctv"))
     )
 

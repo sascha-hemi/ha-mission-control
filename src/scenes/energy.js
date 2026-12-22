@@ -204,7 +204,7 @@ export class EnergyScene {
   }
 
   render() {
-    if (this.composer) this.composer.render();
+    if (this.composer && this.useBloom !== false) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }
 }

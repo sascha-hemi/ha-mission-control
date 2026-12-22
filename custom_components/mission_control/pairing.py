@@ -28,6 +28,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .store import EditorError, get_store
 
 USER_NAME = "Mission Control Display"
 LIFETIME = timedelta(minutes=10)
@@ -46,6 +47,7 @@ class Pairing:
     created: datetime
     cancel_expiry: CALLBACK_TYPE
     token: str | None = None
+    slug: str = ""  # the display it became when it was confirmed
 
 
 class PairingError(Exception):
@@ -132,13 +134,50 @@ async def _display_user(hass: HomeAssistant) -> User:
     return await hass.auth.async_create_user(USER_NAME, group_ids=[GROUP_ID_USER])
 
 
-async def async_approve(hass: HomeAssistant, code: str) -> None:
-    """Confirm a pairing: create the display's token and keep it ready for pick-up."""
+@callback
+def async_pending(hass: HomeAssistant) -> list[dict[str, str]]:
+    """Displays that show a code and wait to be confirmed."""
+    return [
+        {"code": pairing.code, "display": pairing.display}
+        for pairing in _pairings(hass).values()
+        if pairing.token is None
+    ]
+
+
+async def async_revoke(hass: HomeAssistant, slug: str) -> None:
+    """Take a display's access away; it then shows a code again."""
+    store = get_store(hass)
+    for token_id in store.tokens(slug):
+        token = hass.auth.async_get_refresh_token(token_id)
+        if token is not None:
+            hass.auth.async_remove_refresh_token(token)
+    store.clear_tokens(slug)
+
+
+async def async_approve(hass: HomeAssistant, code: str, name: str | None = None) -> None:
+    """Confirm a pairing: create the display's token and keep it ready for pick-up.
+
+    With a name the display becomes a named display with its own entities and
+    schedule; without one it is the main display.
+    """
     pairing = _pairings(hass).get(code)
     if pairing is None:
         raise PairingError("This code is no longer valid")
     if pairing.token is not None:
         return
+    store = get_store(hass)
+    name = (name or "").strip()
+    if name:
+        known = set(store.displays)
+        try:
+            pairing.slug = store.add_display(name)
+        except EditorError as err:
+            raise PairingError(str(err)) from err
+        pairing.display = name
+        if pairing.slug not in known:
+            # A new display gets its own entities; setting the entry up again creates them.
+            for entry in hass.config_entries.async_entries(DOMAIN):
+                hass.config_entries.async_schedule_reload(entry.entry_id)
     user = await _display_user(hass)
     # Token names must be unique per user.
     name = f"{pairing.display or 'Display'} · {dt_util.now().strftime('%Y-%m-%d %H:%M:%S')} · {code}"
@@ -149,6 +188,7 @@ async def async_approve(hass: HomeAssistant, code: str) -> None:
         access_token_expiration=TOKEN_LIFETIME,
     )
     pairing.token = hass.auth.async_create_access_token(refresh_token)
+    store.add_token(pairing.slug, refresh_token.id)
     ir.async_delete_issue(hass, DOMAIN, _issue_id(code))
     persistent_notification.async_dismiss(hass, f"{DOMAIN}_{_issue_id(code)}")
 
@@ -208,4 +248,4 @@ class PairPollView(HomeAssistantView):
             return self.json({"status": "pending"})
         token = pairing.token
         _forget(hass, pairing.code)
-        return self.json({"status": "approved", "token": token})
+        return self.json({"status": "approved", "token": token, "display": pairing.slug})

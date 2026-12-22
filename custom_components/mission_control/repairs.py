@@ -26,12 +26,14 @@ class PairDisplayFlow(RepairsFlow):
     async def async_step_confirm(self, user_input: dict[str, str] | None = None) -> data_entry_flow.FlowResult:
         if user_input is not None:
             try:
-                await async_approve(self.hass, self._code)
+                await async_approve(self.hass, self._code, user_input.get("name"))
             except PairingError:
                 return self.async_abort(reason="expired")
             return self.async_create_entry(data={})
         return self.async_show_form(
-            step_id="confirm", data_schema=vol.Schema({}), description_placeholders=self._placeholders
+            step_id="confirm",
+            data_schema=vol.Schema({vol.Optional("name"): str}),
+            description_placeholders=self._placeholders,
         )
 
 

@@ -15,7 +15,7 @@ from .entity import Display, MissionControlEntity, displays
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities(RotateNumber(entry, display) for display in displays(entry))
+    async_add_entities(RotateNumber(entry, display) for display in displays(hass, entry))
 
 
 class RotateNumber(MissionControlEntity, RestoreNumber):

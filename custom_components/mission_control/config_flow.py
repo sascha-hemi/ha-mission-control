@@ -23,18 +23,12 @@ from .const import (
     CONF_CAMERA_2,
     CONF_CAMERA_2_TRIGGER,
     CONF_CONSUMERS,
-    CONF_DISPLAYS,
     CONF_FEED_IN_POWER,
     CONF_FLIGHTS,
     CONF_GRID_POWER,
     CONF_INFO_ENTITIES,
     CONF_MESSAGE_TRIGGERS,
-    CONF_MORNING_END,
-    CONF_MORNING_START,
     CONF_MUSIC_PLAYERS,
-    CONF_NIGHT_END,
-    CONF_NIGHT_MODE,
-    CONF_NIGHT_START,
     CONF_PERSONS,
     CONF_PRESENCE_BLANK,
     CONF_PRINTERS,
@@ -48,7 +42,6 @@ from .const import (
     DOMAIN,
     LEGACY_CALENDAR,
     LEGACY_WASTE,
-    NIGHT_MODES,
 )
 
 
@@ -58,8 +51,6 @@ def _entity(domain: str | list[str] | None = None, multiple: bool = False) -> se
         config["domain"] = domain
     return selector.EntitySelector(config)
 
-
-_TIME = selector.TimeSelector()
 
 # The form, grouped into collapsible sections. Every field is optional.
 SECTIONS: dict[str, dict[str, Any]] = {
@@ -107,23 +98,10 @@ SECTIONS: dict[str, dict[str, Any]] = {
     },
     "behavior": {
         CONF_PRESENCE_BLANK: selector.BooleanSelector(),
-        CONF_NIGHT_MODE: selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                options=NIGHT_MODES, translation_key=CONF_NIGHT_MODE, mode=selector.SelectSelectorMode.DROPDOWN
-            )
-        ),
-        CONF_NIGHT_START: _TIME,
-        CONF_NIGHT_END: _TIME,
-        CONF_MORNING_START: _TIME,
-        CONF_MORNING_END: _TIME,
-    },
-    "displays": {
-        CONF_DISPLAYS: selector.TextSelector(),
     },
 }
 DEFAULTS: dict[str, Any] = {
     CONF_RADIUS_KM: DEFAULT_RADIUS_KM,
-    CONF_NIGHT_MODE: "none",
     CONF_PRESENCE_BLANK: False,
 }
 _EMPTY = (None, "", [])

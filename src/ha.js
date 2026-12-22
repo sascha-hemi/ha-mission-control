@@ -87,7 +87,8 @@ function normalize(raw) {
     info_entities: raw.info_entities || [],
     camera_events: raw.camera_events || [],
     message_triggers: raw.message_triggers || [],
-    schedule: { night_mode: 'none', ...(raw.schedule || {}) },
+    rules: raw.rules || [],
+    scenes: raw.scenes || [],
     control: raw.control || {},
     display: raw.display || '',
   };
@@ -151,7 +152,13 @@ export async function createHaData({ url, token, display, forceLocal }) {
     music: { playing: false },
     control: { scene: 'auto', rotateSeconds: 25, display: true, cameraPopups: true },
     presence: { enabled: !!config.presence_blank && config.persons.length > 0, anyoneHome: true },
-    schedule: config.schedule,
+    // Aus dem Editor: Zeitplan dieses Displays und die eigenen Szenen.
+    rules: config.rules,
+    customScenes: config.scenes,
+    // Fuer die Bausteine eigener Szenen: alle Entitaeten, wie Home Assistant sie meldet.
+    entities: {},
+    baseUrl: base,
+    display: config.display,
   };
   const absolute = (path) => (!path ? null : path.startsWith('http') ? path : base + path);
   const name = (entity, fallback = '') => entity?.attributes.friendly_name || fallback;
@@ -195,6 +202,7 @@ export async function createHaData({ url, token, display, forceLocal }) {
 
   subscribeEntities(connection, (entities) => {
     const e = config.entities;
+    state.entities = entities;
 
     const sun = entities[e.sun];
     if (sun) state.sun = { elevation: Number(sun.attributes.elevation), azimuth: Number(sun.attributes.azimuth) };
@@ -383,9 +391,10 @@ export async function createHaData({ url, token, display, forceLocal }) {
 
     // Steuerung aus Home Assistant. Fehlt eine Entitaet, bleibt der bisherige Wert stehen.
     const c = config.control;
+    // Eingebaute Szenen stehen mit ihrem Kurznamen in der Auswahl, eigene mit ihrem Namen.
     const sceneState = entities[c.scene]?.state;
     const scene = sceneOptions[sceneState] ?? sceneState;
-    if (SCENES.includes(scene)) state.control.scene = scene;
+    if (scene && !MISSING.includes(scene)) state.control.scene = scene;
     const rotate = Number(entities[c.rotate]?.state);
     if (rotate >= 5) state.control.rotateSeconds = rotate;
     if (entities[c.display]) state.control.display = entities[c.display].state !== 'off';
@@ -469,6 +478,18 @@ export async function createHaData({ url, token, display, forceLocal }) {
       emit('message', { title: d.title || 'Hinweis', text: String(d.text || ''), seconds: Number(d.seconds) || undefined });
     } else if (d.action === 'next') {
       emit('next');
+    } else if (d.action === 'scene') {
+      // Aus dem Editor: eine Szene zur Kontrolle sofort zeigen.
+      emit('show', d.scene);
+    } else if (d.action === 'config') {
+      // Szenen oder Zeitplaene wurden im Editor geaendert: neu holen, ohne die Seite zu laden.
+      const message = { type: 'mission_control/config' };
+      if (config.display) message.display = config.display;
+      connection.sendMessagePromise(message).then((fresh) => {
+        state.rules = fresh.rules || [];
+        state.customScenes = fresh.scenes || [];
+        emit('config');
+      }).catch(() => {});
     } else if (d.action === 'reload') {
       // Einstellungen wurden geaendert: neu laden, damit die neue Zuordnung gilt.
       location.reload();
@@ -498,6 +519,27 @@ export async function createHaData({ url, token, display, forceLocal }) {
     }
   }
 
+  // Verlauf einer Entitaet ueber die letzten Stunden, als Zahlenpaare (Zeit, Wert).
+  async function history(entityId, hours) {
+    const start = new Date(Date.now() - hours * 3600000).toISOString();
+    const result = await connection.sendMessagePromise({
+      type: 'history/history_during_period', start_time: start, entity_ids: [entityId],
+      minimal_response: true, no_attributes: true,
+    });
+    const points = (result[entityId] || [])
+      .map((p) => ({ t: (p.lu ?? p.lc) * 1000, v: Number(p.s) }))
+      .filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
+    // Fuer eine Kurve reichen ein paar hundert Punkte.
+    const step = Math.ceil(points.length / 300);
+    return step > 1 ? points.filter((_, i) => i % step === 0 || i === points.length - 1) : points;
+  }
+
+  // Dem Editor melden, was dieses Display zeigt und wie fluessig. Aeltere Fassungen der
+  // Integration kennen das nicht; dann bleibt es still.
+  function reportStatus(status) {
+    connection.sendMessagePromise({ type: 'mission_control/status', display: config.display, ...status }).catch(() => {});
+  }
+
   // Zwischen zwei Meldungen die Flugzeuge mit Kurs und Geschwindigkeit weiterbewegen.
   function update(dt) {
     for (const f of state.flights) {
@@ -512,6 +554,8 @@ export async function createHaData({ url, token, display, forceLocal }) {
     state,
     update,
     fetchToolpath,
+    history,
+    reportStatus,
     on(type, fn) { (handlers[type] ||= []).push(fn); },
     trigger: emit,
     // Zum Testen: Einblendung mit dem aktuellen Kamerabild ausloesen, ohne dass jemand klingelt.

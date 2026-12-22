@@ -13,5 +13,14 @@ export default defineConfig(({ command }) => ({
     outDir: 'custom_components/mission_control/frontend',
     emptyOutDir: true,
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      // Zwei Einstiege: das Dashboard (index.html) und der Editor fuer die Seitenleiste von
+      // Home Assistant. Der Editor behaelt einen festen Dateinamen, weil Home Assistant ihn
+      // unter dieser Adresse laedt.
+      input: { index: 'index.html', panel: 'src/panel/panel.js' },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === 'panel' ? 'panel.js' : 'assets/[name]-[hash].js'),
+      },
+    },
   },
 }));

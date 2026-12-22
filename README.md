@@ -65,22 +65,30 @@ Die Entitäts-IDs richten sich nach der Sprache von Home Assistant; die Tabelle 
 Von selbst erscheinen Einblendungen, wenn ein eingestellter Auslöser angeht (Kamera oder
 Meldung) und wenn ein Druck fertig wird oder scheitert.
 
-### Zeitplan und Anwesenheit
+### Mission Control in der Seitenleiste
 
-Im Einrichtungsdialog unter „Zeitplan und Anwesenheit“:
+Die Integration fügt Home Assistant den Eintrag „Mission Control“ hinzu (nur für
+Administratoren). Dort gibt es drei Bereiche:
 
-- **Nachts** zeigt das Display in einem Zeitfenster nur eine gedimmte Uhr oder bleibt dunkel.
-- **Morgens** zeigt es in einem Zeitfenster die Tagesübersicht (Kalender und Müll).
-- **Niemand zu Hause:** Der Schirm bleibt dunkel, solange keine der gewählten Personen zu Hause ist.
+- **Szenen:** Eigene Szenen aus Bausteinen bauen (Text, Wert einer Entität, Uhr, Bild oder
+  Kamera, Kurve, Balken oder Ring, Liste). Die Vorschau zeigt die Szene mit echten Werten so,
+  wie sie auf dem Display erscheint; Bausteine lassen sich mit der Maus verschieben und in der
+  Größe ziehen. Gespeicherte Szenen erscheinen in der Szenenwahl und im automatischen Wechsel.
+- **Zeitpläne:** Je Display Zeitfenster mit Wochentagen und Uhrzeit: ausgewählte Szenen im
+  Wechsel, nur eine gedimmte Uhr oder dunkel. Das oberste passende Fenster gilt, außerhalb
+  läuft die Automatik.
+- **Displays:** Wartende Displays mit ihrem Code freigeben und dabei benennen, den Zustand
+  jedes Displays sehen (Szene, Bildrate), den Zugang entziehen, Displays hinzufügen und löschen.
 
-Vorrang haben in dieser Reihenfolge: Anzeige aus, niemand zu Hause, Nacht, fest gewählte
-Szene, Morgen, Automatik. Einblendungen erscheinen auch nachts, nur nicht bei ausgeschalteter Anzeige.
+Ein benanntes Display bekommt eigene Entitäten für Szene, Wechselzeit und Schalter und einen
+eigenen Zeitplan.
 
-### Mehrere Displays
+Vorrang haben in dieser Reihenfolge: Anzeige aus, niemand zu Hause, Zeitfenster „dunkel“ oder
+„Uhr“, fest gewählte Szene, Zeitfenster mit Szenen, Automatik. Einblendungen erscheinen auch
+in dunklen Zeitfenstern, nur nicht bei ausgeschalteter Anzeige.
 
-Unter „Weitere Displays“ trägst du Namen ein, zum Beispiel `Küche, Flur`. Jedes Display
-bekommt eigene Entitäten für Szene, Wechselzeit und Schalter. Das Display selbst öffnet die
-Seite mit seinem Namen: `…/mission_control/index.html?display=Küche`.
+**Niemand zu Hause:** Unter „Konfigurieren“ → „Anwesenheit“ lässt sich einstellen, dass der
+Schirm dunkel bleibt, solange keine der gewählten Personen zu Hause ist.
 
 ### Echtes Druckmodell
 
@@ -93,8 +101,11 @@ die Bahnen. Das geht nur, solange gedruckt wird und Bambuddy die Datei vom Druck
 ```bash
 npm install
 npm run dev      # Seite lokal, mit ?mock=1 ohne Home Assistant
-npm run build    # baut die Seite nach custom_components/mission_control/frontend
+npm run build    # baut Dashboard und Editor nach custom_components/mission_control/frontend
 ```
+
+Den Editor ohne Home Assistant zeigt `http://localhost:5173/panel-dev.html` (mit einem
+nachgestellten Stand im Speicher).
 
 Für `npm run dev` gegen ein echtes Home Assistant stehen Adresse und Token in `.env.local`
 (`VITE_HA_URL`, `VITE_HA_TOKEN`). Beide werden beim Bauen nicht in die Seite übernommen.

@@ -13,7 +13,7 @@ DOMAIN = "mission_control"
 
 SECTIONS = (
     "weather", "agenda", "house", "energy", "flights", "printers",
-    "music", "vacuum", "popups", "behavior", "displays",
+    "music", "vacuum", "popups", "behavior",
 )
 
 
@@ -67,7 +67,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
             weather={"weather": "weather.home"},
             flights={"radius_km": 80},
             agenda={"calendars": ["calendar.family"]},
-            behavior={"night_mode": "clock", "night_start": "23:00:00", "night_end": "06:00:00"},
+            behavior={"presence_blank": True},
         ),
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -75,9 +75,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
         "weather": "weather.home",
         "radius_km": 80,
         "calendars": ["calendar.family"],
-        "night_mode": "clock",
-        "night_start": "23:00:00",
-        "night_end": "06:00:00",
+        "presence_blank": True,
     }
 
     # Only one dashboard per Home Assistant.
@@ -133,7 +131,6 @@ async def test_ws_config(hass: HomeAssistant, hass_ws_client) -> None:
             "consumers": ["sensor.fridge"],
             "persons": ["person.a"],
             "presence_blank": True,
-            "night_mode": "dark",
             "camera_1_trigger": "binary_sensor.doorbell",
             "camera_1": "camera.door",
             "camera_2_trigger": "binary_sensor.person",  # no camera chosen: ignored
@@ -154,7 +151,7 @@ async def test_ws_config(hass: HomeAssistant, hass_ws_client) -> None:
     assert config["energy"] == {"grid": "sensor.grid", "feed_in": None, "solar": None, "consumers": ["sensor.fridge"]}
     assert config["persons"] == ["person.a"]
     assert config["presence_blank"] is True
-    assert config["schedule"]["night_mode"] == "dark"
+    assert config["rules"] == [] and config["scenes"] == []
     assert config["vacuum"] == {}
     assert config["camera_events"] == [{"trigger": "binary_sensor.doorbell", "camera": "camera.door"}]
     assert config["control"] == {
@@ -209,16 +206,35 @@ async def test_vacuum_sensors_are_found(hass: HomeAssistant, hass_ws_client) -> 
     }
 
 
-async def test_additional_displays(hass: HomeAssistant, hass_ws_client) -> None:
-    entry = await _setup(hass, {"displays": "Küche, Flur"})
-    assert hass.states.get("select.mission_control_scene") is not None
+async def test_settings_of_earlier_versions_move_to_the_editor(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await _setup(
+        hass,
+        {
+            "weather": "weather.home",
+            "displays": "Küche, Flur",
+            "night_mode": "clock", "night_start": "23:00:00", "night_end": "06:00:00",
+            "morning_start": "06:00:00", "morning_end": "08:30:00",
+        },
+    )
+    # The old keys are gone from the settings ...
+    assert {**entry.data, **entry.options} == {"weather": "weather.home"}
+    # ... the displays exist with their own entities ...
     assert hass.states.get("select.mission_control_kuche_scene") is not None
     assert hass.states.get("switch.mission_control_flur_display") is not None
-
+    # ... and the night and morning times became the main display's schedule.
     client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "mission_control/config"})
+    config = (await client.receive_json())["result"]
+    every_day = [0, 1, 2, 3, 4, 5, 6]
+    assert config["rules"] == [
+        {"days": every_day, "from": "23:00", "to": "06:00", "mode": "clock", "scenes": []},
+        {"days": every_day, "from": "06:00", "to": "08:30", "mode": "scenes", "scenes": ["agenda"]},
+    ]
+
     await client.send_json_auto_id({"type": "mission_control/config", "display": "Küche"})
     config = (await client.receive_json())["result"]
     assert config["display"] == "kuche"
+    assert config["rules"] == []
     assert config["control"]["scene"] == "select.mission_control_kuche_scene"
 
     # An unknown display gets the main display's entities.
@@ -230,14 +246,80 @@ async def test_additional_displays(hass: HomeAssistant, hass_ws_client) -> None:
     await hass.services.async_call(DOMAIN, "next_scene", {"display": "Küche"}, blocking=True)
     assert events[0].data == {"action": "next", "display": "kuche"}
 
-    # Removing a display removes its entities, and open dashboards are told to start over.
-    events.clear()
-    hass.config_entries.async_update_entry(entry, options={"displays": "Flur"})
+
+async def test_editor(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    await _setup(hass, {})
+    client = await hass_ws_client(hass)
+    events = async_capture_events(hass, "mission_control")
+
+    async def call(command: str, **data):
+        await client.send_json_auto_id({"type": f"mission_control/editor/{command}", **data})
+        return await client.receive_json()
+
+    state = (await call("get"))["result"]
+    assert state["scenes"] == [] and state["pending"] == []
+    assert [d["slug"] for d in state["displays"]] == [""]
+    assert "sky" in state["builtin_scenes"] and "auto" not in state["builtin_scenes"]
+
+    # A custom scene is saved, offered in the scene selection and sent to the dashboards.
+    scene = {"name": "Werkstatt", "background": "blue", "elements": [{"type": "text", "text": "Hallo", "x": 5, "y": 5}]}
+    saved = (await call("save_scene", scene=scene))["result"]
+    scene_id = saved["scene_id"]
+    assert saved["scenes"] == [{"id": scene_id, "rotate": True, **scene}]
+    assert events[-1].data == {"action": "config"}
+    assert "Werkstatt" in hass.states.get("select.mission_control_scene").attributes["options"]
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.mission_control_scene", "option": "Werkstatt"}, blocking=True
+    )
+
+    # Names must be usable: not empty, not twice, not the name of a built-in scene.
+    for bad in ("", "sky", "Werkstatt"):
+        response = await call("save_scene", scene={"name": bad})
+        assert not response["success"] and response["error"]["code"] == "invalid"
+
+    # Renaming keeps the id; the selection falls back to automatic because its option is gone.
+    renamed = (await call("save_scene", scene_id=scene_id, scene={**scene, "name": "Keller"}))["result"]
+    assert [s["name"] for s in renamed["scenes"]] == ["Keller"]
     await hass.async_block_till_done()
-    assert [event.data for event in events] == [{"action": "reload"}]
+    assert hass.states.get("select.mission_control_scene").state == "auto"
+
+    # A schedule for the main display, using the custom scene.
+    rule = {"days": [0, 1, 2, 3, 4], "from": "06:00", "to": "08:30", "mode": "scenes", "scenes": ["agenda", scene_id]}
+    state = (await call("save_schedule", display="", rules=[rule]))["result"]
+    assert state["displays"][0]["schedule"] == [rule]
+    assert not (await call("save_schedule", display="", rules=[{**rule, "from": "6 Uhr"}]))["success"]
+    assert not (await call("save_schedule", display="nowhere", rules=[]))["success"]
+
+    await client.send_json_auto_id({"type": "mission_control/config"})
+    config = (await client.receive_json())["result"]
+    assert config["rules"] == [rule]
+    assert config["scenes"][0]["name"] == "Keller"
+
+    # Deleting the scene also removes it from schedules.
+    state = (await call("delete_scene", scene_id=scene_id))["result"]
+    assert state["scenes"] == []
+    assert state["displays"][0]["schedule"][0]["scenes"] == ["agenda"]
+
+    # Displays can be added and removed; each has its own entities.
+    state = (await call("add_display", name="Küche"))["result"]
+    await hass.async_block_till_done()
+    assert [d["slug"] for d in state["displays"]] == ["", "kuche"]
+    assert hass.states.get("select.mission_control_kuche_scene") is not None
+    assert not (await call("delete_display", display=""))["success"]
+    await call("delete_display", display="kuche")
+    await hass.async_block_till_done()
     assert hass.states.get("select.mission_control_kuche_scene") is None
-    assert er.async_get(hass).async_get("select.mission_control_kuche_scene") is None
-    assert hass.states.get("select.mission_control_flur_scene") is not None
+
+    # A display reports what it shows; the editor sees it.
+    await client.send_json_auto_id({"type": "mission_control/status", "scene": "Himmel", "fps": 58.6, "level": 1})
+    assert (await client.receive_json())["success"]
+    status = (await call("get"))["result"]["displays"][0]["status"]
+    assert (status["scene"], status["fps"], status["level"]) == ("Himmel", 59, 1)
+
+    # The editor is for administrators only.
+    readonly = await hass_ws_client(hass, hass_read_only_access_token)
+    await readonly.send_json_auto_id({"type": "mission_control/editor/get"})
+    assert not (await readonly.receive_json())["success"]
 
 
 async def test_ws_config_without_entry(hass: HomeAssistant, hass_ws_client) -> None:
@@ -277,7 +359,20 @@ async def test_dashboard_page_is_served(hass: HomeAssistant, hass_client) -> Non
     client = await hass_client()
     response = await client.get("/mission_control/index.html")
     assert response.status == 200
-    assert "Mission Control" in await response.text()
+    page = await response.text()
+    assert "Mission Control" in page
+    # The page must not be cached, or a display keeps the old version after an update.
+    assert "no-store" in response.headers["Cache-Control"]
+    # Its script is still served, and may be cached.
+    import re
+
+    script = re.search(r'src="\./(assets/[^"]+)"', page).group(1)
+    response = await client.get(f"/mission_control/{script}")
+    assert response.status == 200
+    assert "no-store" not in response.headers.get("Cache-Control", "")
+    # The folder address leads to the page.
+    response = await client.get("/mission_control/", allow_redirects=False)
+    assert response.status == 302 and response.headers["Location"] == "/mission_control/index.html"
 
 
 GCODE = """
@@ -452,3 +547,39 @@ async def test_pairing_limits(hass: HomeAssistant, hass_client_no_auth, freezer)
     with pytest.raises(PairingError):
         await async_approve(hass, codes[0])
     assert (await client.post("/api/mission_control/pair/start", json={})).status == 200
+
+
+async def test_pair_and_name_a_display_in_the_editor(hass: HomeAssistant, hass_client_no_auth, hass_ws_client) -> None:
+    await _setup(hass, {})
+    display = await hass_client_no_auth()
+    editor = await hass_ws_client(hass)
+
+    started = await (await display.post("/api/mission_control/pair/start", json={})).json()
+
+    # The editor lists the waiting display with its code.
+    await editor.send_json_auto_id({"type": "mission_control/editor/get"})
+    assert (await editor.receive_json())["result"]["pending"] == [{"code": started["code"], "display": ""}]
+
+    # Confirming it with a name makes it a display of its own.
+    await editor.send_json_auto_id({"type": "mission_control/editor/approve", "code": started["code"], "name": "Küche"})
+    state = (await editor.receive_json())["result"]
+    assert state["pending"] == []
+    kitchen = next(d for d in state["displays"] if d["slug"] == "kuche")
+    assert kitchen["name"] == "Küche" and kitchen["paired"]
+    await hass.async_block_till_done()
+    assert hass.states.get("select.mission_control_kuche_scene") is not None
+
+    # The display learns its token and which display it is.
+    picked = await (await display.post("/api/mission_control/pair/poll", json={"id": started["id"]})).json()
+    assert picked["status"] == "approved" and picked["display"] == "kuche"
+    assert hass.auth.async_validate_access_token(picked["token"]) is not None
+
+    # Taking the access away makes the token useless.
+    await editor.send_json_auto_id({"type": "mission_control/editor/revoke", "display": "kuche"})
+    state = (await editor.receive_json())["result"]
+    assert not next(d for d in state["displays"] if d["slug"] == "kuche")["paired"]
+    assert hass.auth.async_validate_access_token(picked["token"]) is None
+
+    # A code that is not waiting is refused.
+    await editor.send_json_auto_id({"type": "mission_control/editor/approve", "code": "000000"})
+    assert not (await editor.receive_json())["success"]

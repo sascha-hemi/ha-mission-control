@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mission Control – Editor (Entwicklung)</title>
+<style>
+  /* Die Farben, die Home Assistant einer Ansicht in der Seitenleiste mitgibt (dunkles Thema). */
+  html, body { margin: 0; height: 100%; }
+  body { --primary-background-color: #111318; --card-background-color: #1c1f26; --primary-text-color: #e6e8ec;
+    --secondary-text-color: #9aa3b2; --divider-color: #2c313c; --primary-color: #03a9f4; --error-color: #ef5350;
+    --app-header-background-color: #1c1f26; --app-header-text-color: #e6e8ec; }
+</style>
+</head>
+<body>
+<!-- Der Editor ohne Home Assistant: ein nachgestellter Stand im Speicher, zum Entwickeln und Testen. -->
+<script type="module">
+import './src/panel/panel.js';
+import { createMockData } from './src/data.js';
+
+const mock = createMockData();
+const store = {
+  scenes: structuredClone(mock.state.customScenes),
+  displays: [
+    { slug: '', name: '', schedule: [{ days: [0, 1, 2, 3, 4], from: '06:00', to: '08:30', mode: 'scenes', scenes: ['agenda', 'forecast'] }], paired: true,
+      status: { scene: 'Himmel', fps: 60, level: 1, seen: new Date().toISOString() } },
+    { slug: 'kuche', name: 'Küche', schedule: [], paired: false, status: null },
+  ],
+  pending: [{ code: '493201', display: '' }],
+};
+const state = () => structuredClone({ builtin_scenes: ['sky', 'forecast', 'agenda', 'house', 'energy', 'radar', 'print', 'music', 'vacuum', 'clock'], ...store });
+window.calls = [];
+const hass = {
+  states: mock.state.entities,
+  async callWS(message) {
+    window.calls.push(message);
+    const command = message.type.replace('mission_control/editor/', '');
+    if (message.type.startsWith('history/')) return { [message.entity_ids[0]]: (await mock.history(message.entity_ids[0], 24)).map((p) => ({ s: String(p.v), lu: p.t / 1000 })) };
+    if (command === 'save_scene') {
+      if (!message.scene.name.trim()) throw { message: 'A scene needs a name' };
+      const id = message.scene_id || Math.random().toString(16).slice(2, 10);
+      const index = store.scenes.findIndex((scene) => scene.id === id);
+      const scene = { id, ...message.scene };
+      if (index >= 0) store.scenes[index] = scene; else store.scenes.push(scene);
+      return { ...state(), scene_id: id };
+    }
+    if (command === 'delete_scene') store.scenes = store.scenes.filter((scene) => scene.id !== message.scene_id);
+    if (command === 'save_schedule') store.displays.find((d) => d.slug === message.display).schedule = message.rules;
+    if (command === 'add_display') store.displays.push({ slug: message.name.toLowerCase(), name: message.name, schedule: [], paired: false, status: null });
+    if (command === 'delete_display') store.displays = store.displays.filter((d) => d.slug !== message.display);
+    if (command === 'revoke') store.displays.find((d) => d.slug === message.display).paired = false;
+    if (command === 'approve') {
+      store.pending = store.pending.filter((p) => p.code !== message.code);
+      const slug = (message.name || '').toLowerCase();
+      const display = store.displays.find((d) => d.slug === slug);
+      if (display) display.paired = true; else store.displays.push({ slug, name: message.name, schedule: [], paired: true, status: null });
+    }
+    return state();
+  },
+};
+const panel = document.createElement('mission-control-panel');
+panel.hass = hass;
+document.body.append(panel);
+window.panel = panel;
+</script>
+</body>
+</html>
