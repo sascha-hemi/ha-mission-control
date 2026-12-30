@@ -15,6 +15,7 @@ from .const import DOMAIN, EVENT, SCENES
 from .entity import displays
 from .pairing import PairingError, async_approve, async_pending, async_revoke
 from .store import EditorError, get_store
+from .stream import SIGNAL_NEEDS
 
 SIGNAL_SCENES = f"{DOMAIN}_scenes_changed"
 STATUS = "display_status"
@@ -110,6 +111,7 @@ async def ws_get(hass: HomeAssistant, msg: dict[str, Any]) -> None:
 async def ws_save_scene(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     scene_id = get_store(hass).save_scene(msg.get("scene_id"), SCENE_SCHEMA(msg["scene"]))
     async_dispatcher_send(hass, SIGNAL_SCENES)
+    async_dispatcher_send(hass, SIGNAL_NEEDS)  # the scene may show entities not sent so far
     _refresh_dashboards(hass)
     return {"scene_id": scene_id}
 

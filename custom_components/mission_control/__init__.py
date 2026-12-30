@@ -57,10 +57,10 @@ from .const import (
     PRINTER_ROLES,
     URL_BASE,
 )
-from . import editor_api
+from . import editor_api, stream
 from .entity import Display, displays, find_display
 from .store import STORE, MissionStore, get_store
-from .pairing import PairPollView, PairStartView, async_cancel_all
+from .pairing import PairPollView, PairStartView, async_cancel_all, async_find_display_user
 from .toolpath import ToolpathView
 
 PLATFORMS = [Platform.SELECT, Platform.NUMBER, Platform.SWITCH]
@@ -156,6 +156,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     store = hass.data[DOMAIN][STORE] = MissionStore(hass)
     await store.async_load()
     editor_api.async_register(hass)
+    stream.async_register(hass)
 
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_subscribe)
@@ -191,6 +192,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Create the control entities of every display and show the editor in the sidebar."""
     _migrate_legacy(hass, entry)
+    # Displays paired with an earlier version could also control things; from now on they only read.
+    await async_find_display_user(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _register_panel(hass)
 

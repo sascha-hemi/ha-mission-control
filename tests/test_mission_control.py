@@ -583,3 +583,114 @@ async def test_pair_and_name_a_display_in_the_editor(hass: HomeAssistant, hass_c
     # A code that is not waiting is refused.
     await editor.send_json_auto_id({"type": "mission_control/editor/approve", "code": "000000"})
     assert not (await editor.receive_json())["success"]
+
+
+async def test_lean_state_stream(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    from datetime import timedelta
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    hass.states.async_set("weather.home", "sunny", {"temperature": 5})
+    hass.states.async_set("sensor.grid", "450", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.unrelated", "1")
+    hass.states.async_set("light.kitchen", "on")
+    hass.states.async_set("media_player.sofa", "playing")
+    hass.states.async_set("binary_sensor.door", "on", {"device_class": "door"})
+    hass.states.async_set("binary_sensor.motion", "on", {"device_class": "motion"})
+    hass.states.async_set("sensor.workshop", "21")
+    await _setup(hass, {"weather": "weather.home", "grid_power": "sensor.grid"})
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": "mission_control/subscribe_states"})
+    subscription = await client.receive_json()
+    assert subscription["success"]
+    states = (await client.receive_json())["event"]["states"]
+    # Only what the display shows: chosen entities, the house status, any playing player.
+    assert {"weather.home", "sensor.grid", "light.kitchen", "media_player.sofa", "binary_sensor.door"} <= set(states)
+    assert states["weather.home"] == {"entity_id": "weather.home", "state": "sunny", "attributes": {"temperature": 5}}
+    for other in ("sensor.unrelated", "binary_sensor.motion", "sensor.workshop"):
+        assert other not in states
+
+    async def tick() -> None:
+        freezer.tick(timedelta(seconds=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+
+    # Several quick changes arrive as one bundle with the latest values; unrelated ones not at all.
+    hass.states.async_set("sensor.unrelated", "2")
+    hass.states.async_set("sensor.grid", "500", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.grid", "520", {"unit_of_measurement": "W"})
+    hass.states.async_remove("light.kitchen")
+    await tick()
+    bundle = (await client.receive_json())["event"]
+    assert list(bundle["changed"]) == ["sensor.grid"]
+    assert bundle["changed"]["sensor.grid"]["state"] == "520"
+    assert bundle["removed"] == ["light.kitchen"]
+
+    # A custom scene that shows another entity makes that entity part of the stream.
+    await client.send_json_auto_id(
+        {
+            "type": "mission_control/editor/save_scene",
+            "scene": {"name": "Werkstatt", "elements": [{"type": "value", "entity": "sensor.workshop"}]},
+        }
+    )
+    messages = [await client.receive_json(), await client.receive_json()]
+    snapshot = next(m["event"]["states"] for m in messages if m["type"] == "event")
+    assert "sensor.workshop" in snapshot and "sensor.unrelated" not in snapshot
+
+    # Nothing is sent after the display unsubscribes.
+    await client.send_json_auto_id({"type": "unsubscribe_events", "subscription": subscription["id"]})
+    assert (await client.receive_json())["success"]
+    hass.states.async_set("sensor.grid", "600")
+    await tick()
+    await client.send_json_auto_id({"type": "mission_control/config"})
+    assert (await client.receive_json())["type"] == "result"
+
+
+async def test_displays_only_read(hass: HomeAssistant, hass_client_no_auth, hass_ws_client) -> None:
+    from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
+    from homeassistant.core import ServiceCall, SupportsResponse
+
+    from custom_components.mission_control.pairing import USER_NAME, async_approve
+
+    # A display user left by an earlier version could control things.
+    old = await hass.auth.async_create_user(USER_NAME, group_ids=[GROUP_ID_USER])
+    hass.states.async_set("calendar.family", "off")
+    hass.states.async_set("light.kitchen", "off")
+    # A real switchable entity, with Home Assistant's own permission check on its services.
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "input_boolean", {"input_boolean": {"lamp": None}})
+
+    async def get_events(call: ServiceCall) -> dict:
+        return {"calendar.family": {"events": [{"summary": "Zahnarzt", "start": "2026-12-31T09:00:00+01:00", "end": "2026-12-31T10:00:00+01:00"}]}}
+
+    hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
+    await _setup(hass, {"calendars": ["calendar.family", "calendar.gone"]})
+    assert [group.id for group in old.groups] == [GROUP_ID_READ_ONLY]
+
+    client = await hass_client_no_auth()
+    started = await (await client.post("/api/mission_control/pair/start", json={})).json()
+    await async_approve(hass, started["code"])
+    token = (await (await client.post("/api/mission_control/pair/poll", json={"id": started["id"]})).json())["token"]
+    display = await hass_ws_client(hass, token)
+
+    # The display gets what it shows, including calendar events fetched for it ...
+    await display.send_json_auto_id({"type": "mission_control/agenda"})
+    agenda = (await display.receive_json())["result"]
+    assert agenda["events"] == [
+        {"calendar": "calendar.family", "summary": "Zahnarzt", "start": "2026-12-31T09:00:00+01:00", "end": "2026-12-31T10:00:00+01:00"}
+    ]
+    await display.send_json_auto_id({"type": "mission_control/subscribe_states"})
+    assert (await display.receive_json())["success"]
+    assert "light.kitchen" in (await display.receive_json())["event"]["states"]
+
+    # ... but it cannot switch anything, and the editor is closed to it.
+    await display.send_json_auto_id(
+        {"type": "call_service", "domain": "input_boolean", "service": "turn_on", "target": {"entity_id": "input_boolean.lamp"}}
+    )
+    refused = await display.receive_json()
+    assert not refused["success"] and "Unauthorized" in refused["error"]["message"]
+    assert hass.states.get("input_boolean.lamp").state == "off"
+    await display.send_json_auto_id({"type": "mission_control/editor/get"})
+    assert not (await display.receive_json())["success"]

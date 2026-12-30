@@ -58,7 +58,7 @@ async function loadConfig(connection, display, forceLocal) {
     try {
       const message = { type: 'mission_control/config' };
       if (display) message.display = display;
-      return { config: await connection.sendMessagePromise(message), source: 'Home Assistant' };
+      return { config: await connection.sendMessagePromise(message), source: 'Home Assistant', integration: true };
     } catch (err) {
       if (err?.code === 'not_configured') return { config: emptyConfig, source: 'Home Assistant (Mission Control nicht eingerichtet)' };
     }
@@ -200,7 +200,9 @@ export async function createHaData({ url, token, display, forceLocal }) {
   let previous = null;
   let calendarNext = '';
 
-  subscribeEntities(connection, (entities) => {
+  // Rechnet aus den Zustaenden alles aus, was die Szenen zeigen. "entities" ist bei jedem
+  // Aufruf ein neues Objekt, damit sich der vorige Stand zum Vergleichen aufheben laesst.
+  function process(entities) {
     const e = config.entities;
     state.entities = entities;
 
@@ -416,7 +418,39 @@ export async function createHaData({ url, token, display, forceLocal }) {
       }
     }
     previous = entities;
-  });
+  }
+
+  // Woher die Zustaende kommen. Mit der Integration: ein schlanker Strom nur der Entitaeten,
+  // die dieses Display braucht, in kleinen Paketen. Ohne sie (lokale Entwicklung): alle
+  // Entitaeten von Home Assistant, hier auf zwei Auswertungen pro Sekunde gebremst.
+  async function subscribeAll() {
+    let latest = null, timer = null;
+    subscribeEntities(connection, (entities) => {
+      latest = entities;
+      if (timer) return;
+      timer = setTimeout(() => { timer = null; process({ ...latest }); }, previous ? 500 : 0);
+    });
+  }
+  if (loaded.integration) {
+    const known = {};
+    const message = { type: 'mission_control/subscribe_states' };
+    if (config.display) message.display = config.display;
+    try {
+      await connection.subscribeMessage((update) => {
+        if (update.states) {
+          for (const id of Object.keys(known)) delete known[id];
+          Object.assign(known, update.states);
+        }
+        if (update.changed) Object.assign(known, update.changed);
+        for (const id of update.removed || []) delete known[id];
+        process({ ...known });
+      }, message);
+    } catch {
+      await subscribeAll(); // aeltere Fassung der Integration ohne den schlanken Strom
+    }
+  } else {
+    await subscribeAll();
+  }
 
   // Wettervorhersage: stuendlich und taeglich, soweit die Wetterquelle das anbietet.
   if (config.entities.weather) {
@@ -435,31 +469,41 @@ export async function createHaData({ url, token, display, forceLocal }) {
   }
 
   // Termine der naechsten sieben Tage; alle zehn Minuten neu.
+  // Termine der naechsten sieben Tage; alle zehn Minuten neu. Mit der Integration holt sie
+  // die Termine, weil ein Display nur lesen darf und der Abruf ein Dienstaufruf ist.
+  async function fetchEvents() {
+    if (loaded.integration) {
+      try {
+        const message = { type: 'mission_control/agenda' };
+        if (config.display) message.display = config.display;
+        return (await connection.sendMessagePromise(message)).events;
+      } catch (err) {
+        if (err?.code !== 'unknown_command') throw err; // aeltere Fassung: selbst abrufen
+      }
+    }
+    const start = new Date();
+    const result = await connection.sendMessagePromise({
+      type: 'call_service', domain: 'calendar', service: 'get_events',
+      target: { entity_id: config.calendars },
+      service_data: { start_date_time: start.toISOString(), end_date_time: new Date(start.getTime() + 7 * 86400000).toISOString() },
+      return_response: true,
+    });
+    return Object.entries(result.response || {}).flatMap(([calendar, data]) => (data.events || [])
+      .map((ev) => ({ calendar, summary: ev.summary || '', start: ev.start, end: ev.end })));
+  }
   async function refreshAgenda() {
     if (!config.calendars.length) return;
-    const start = new Date();
-    const end = new Date(start.getTime() + 7 * 86400000);
     try {
-      const result = await connection.sendMessagePromise({
-        type: 'call_service', domain: 'calendar', service: 'get_events',
-        target: { entity_id: config.calendars },
-        service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() },
-        return_response: true,
-      });
-      const events = [];
-      for (const [calendar, data] of Object.entries(result.response || {})) {
-        for (const ev of data.events || []) {
-          const allDay = !String(ev.start).includes('T');
-          events.push({
-            title: ev.summary || '',
-            start: new Date(allDay ? ev.start + 'T00:00:00' : ev.start),
-            end: new Date(allDay ? ev.end + 'T00:00:00' : ev.end),
-            allDay,
-            calendar,
-          });
-        }
-      }
-      state.agenda.events = events.sort((a, b) => a.start - b.start);
+      state.agenda.events = (await fetchEvents()).map((ev) => {
+        const allDay = !String(ev.start).includes('T');
+        return {
+          title: ev.summary || '',
+          start: new Date(allDay ? ev.start + 'T00:00:00' : ev.start),
+          end: new Date(allDay ? ev.end + 'T00:00:00' : ev.end),
+          allDay,
+          calendar: ev.calendar,
+        };
+      }).sort((a, b) => a.start - b.start);
     } catch (err) {
       console.warn('Termine konnten nicht gelesen werden', err);
     }

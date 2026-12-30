@@ -18,7 +18,7 @@ from typing import Any
 
 from aiohttp import web
 
-from homeassistant.auth.const import GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN, User
 from homeassistant.components import persistent_notification
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
@@ -127,11 +127,24 @@ def async_start_pairing(hass: HomeAssistant, display: str) -> Pairing:
 
 
 async def _display_user(hass: HomeAssistant) -> User:
-    """The user all display tokens belong to; created on first use."""
+    """The user all display tokens belong to; created on first use.
+
+    It may only read. A display shows things; it never switches anything.
+    """
+    user = await async_find_display_user(hass)
+    if user is None:
+        return await hass.auth.async_create_user(USER_NAME, group_ids=[GROUP_ID_READ_ONLY])
+    return user
+
+
+async def async_find_display_user(hass: HomeAssistant) -> User | None:
+    """The display user, if there is one; one from an earlier version is made read-only."""
     for user in await hass.auth.async_get_users():
         if user.name == USER_NAME and not user.system_generated and not user.credentials:
+            if [group.id for group in user.groups] != [GROUP_ID_READ_ONLY]:
+                await hass.auth.async_update_user(user, group_ids=[GROUP_ID_READ_ONLY])
             return user
-    return await hass.auth.async_create_user(USER_NAME, group_ids=[GROUP_ID_USER])
+    return None
 
 
 @callback
